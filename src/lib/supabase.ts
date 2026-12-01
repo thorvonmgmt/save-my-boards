@@ -17,10 +17,13 @@ export const supabase = isSupabaseConfigured
 
 export async function signInWithGoogleSupabase(): Promise<void> {
   if (!supabase) return;
+  const redirectTo = window.location.hostname.endsWith('vercel.app')
+    ? 'https://savemyboards.vercel.app'
+    : window.location.origin;
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: window.location.origin,
+      redirectTo,
     },
   });
   if (error) throw error;
