@@ -20,7 +20,7 @@ interface HomeViewProps {
   totalChapters: number;
   streak: number;
   onNavigate: (
-    tab: 'subjects' | 'practicals' | 'calendar' | 'syllabus' | 'papers' | 'community'
+    target: 'subjects' | 'practicals' | 'calendar' | 'syllabus' | 'papers' | 'timer' | 'community'
   ) => void;
   onSignIn?: () => void;
 }

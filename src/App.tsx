@@ -5,15 +5,15 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
-  FileSpreadsheet,
   FileText,
   Flame,
   Home as HomeIcon,
-  Layers,
   LogOut,
   MessageSquare,
   PieChart,
   Share2,
+  Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import AuthOnboarding, {
@@ -28,6 +28,7 @@ import HomeView from './components/HomeView';
 import LandingPage from './components/LandingPage';
 import PapersView from './components/PapersView';
 import ShareCardModal from './components/ShareCardModal';
+import StudyTimerView from './components/StudyTimerView';
 import SyllabusView from './components/SyllabusView';
 import { SUBJECTS } from './data/boards';
 import {
@@ -46,14 +47,9 @@ const PROFILES_KEY = 'save_my_boards_profiles_v1';
 const ACTIVE_EMAIL_KEY = 'save_my_boards_active_email_v1';
 const STREAK_KEY = 'save_my_boards_streak_v1';
 
-type ActiveTab =
-  | 'home'
-  | 'subjects'
-  | 'practicals'
-  | 'calendar'
-  | 'syllabus'
-  | 'papers'
-  | 'community';
+type ActiveTab = 'home' | 'resources' | 'tools' | 'community';
+type ResourcesSubTab = 'subjects' | 'practicals' | 'syllabus' | 'papers';
+type ToolsSubTab = 'calendar' | 'timer';
 
 const BLUE_THEME = {
   primaryBg: 'bg-blue-600',
@@ -152,6 +148,9 @@ export default function App() {
   const isGuest = !activeEmail && Boolean(guestProfile);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const [resourcesSubTab, setResourcesSubTab] =
+    useState<ResourcesSubTab>('subjects');
+  const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('calendar');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [practicalScope, setPracticalScope] = useState<'mine' | 'all'>('mine');
 
@@ -565,13 +564,31 @@ export default function App() {
 
   const NAV_ITEMS = [
     { id: 'home', label: 'Home', icon: HomeIcon },
-    { id: 'subjects', label: 'Subjects', icon: Layers },
-    { id: 'practicals', label: 'Practicals', icon: FileText },
-    { id: 'calendar', label: 'Calendar', icon: CalendarIcon },
-    { id: 'syllabus', label: 'Syllabus', icon: BookOpen },
-    { id: 'papers', label: 'Papers', icon: FileSpreadsheet },
-    { id: 'community', label: 'Community', icon: MessageSquare },
+    { id: 'resources', label: 'Resources', icon: BookOpen },
+    { id: 'tools', label: 'Tools', icon: Wrench },
+    { id: 'community', label: 'Community', icon: Users },
   ] as const;
+
+  const navigateFromHome = (
+    target:
+      | 'subjects'
+      | 'practicals'
+      | 'calendar'
+      | 'syllabus'
+      | 'papers'
+      | 'timer'
+      | 'community'
+  ) => {
+    if (target === 'community') {
+      setActiveTab('community');
+    } else if (target === 'calendar' || target === 'timer') {
+      setToolsSubTab(target);
+      setActiveTab('tools');
+    } else {
+      setResourcesSubTab(target);
+      setActiveTab('resources');
+    }
+  };
 
   const openContactModal = (subjectName?: string) => {
     setProjectSubject(subjectName || activeSubject.name);
@@ -687,7 +704,7 @@ export default function App() {
       </header>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-7 pb-24 lg:pb-10 space-y-5">
-        {/* TAB 0: PERSONALIZED MASCOT HOME */}
+        {/* TAB 1: HOME */}
         {activeTab === 'home' && (
           <HomeView
             username={currentProfile.username}
@@ -697,7 +714,7 @@ export default function App() {
             doneChapters={totalChaptersDoneAll}
             totalChapters={totalChaptersAll}
             streak={streakState.streak}
-            onNavigate={(tab) => setActiveTab(tab)}
+            onNavigate={navigateFromHome}
             onSignIn={() => {
               setGuestProfile(null);
               setShowAuth(true);
@@ -705,8 +722,37 @@ export default function App() {
           />
         )}
 
-        {/* TAB 1: SUBJECTS */}
-        {activeTab === 'subjects' && (
+        {/* TAB 2: RESOURCES (Subjects, Practicals, Syllabus, Papers) */}
+        {activeTab === 'resources' && (
+          <div className="space-y-5">
+            <div className="no-print flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              {(
+                [
+                  { id: 'subjects', label: 'Subjects' },
+                  { id: 'practicals', label: 'Practicals' },
+                  { id: 'syllabus', label: 'Syllabus' },
+                  { id: 'papers', label: 'Papers' },
+                ] as const
+              ).map(({ id, label }) => {
+                const active = resourcesSubTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setResourcesSubTab(id)}
+                    className={`flex-1 min-w-[80px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                      active
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {resourcesSubTab === 'subjects' && (
           <div className="space-y-5">
             {/* Calm Encouraging Banner */}
             <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -999,8 +1045,7 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 2: PRACTICALS */}
-        {activeTab === 'practicals' && (
+        {resourcesSubTab === 'practicals' && (
           <section className="space-y-5">
             <ProjectSupportBox />
 
@@ -1098,46 +1143,85 @@ export default function App() {
           </section>
         )}
 
-        {/* TAB 3: CALENDAR */}
-        {activeTab === 'calendar' && (
-          <CalendarView
-            userSubjects={userSubjects}
-            onSelectSubject={(id) => {
-              setSelectedSubjectId(id);
-              setActiveTab('subjects');
-            }}
-            theme={theme}
-          />
-        )}
+            {resourcesSubTab === 'syllabus' && (
+              <div className="space-y-5">
+                <SyllabusView
+                  classLevel={currentProfile.classLevel}
+                  userSubjects={userSubjects}
+                  isChecked={isChecked}
+                  toggleCheck={toggleCheck}
+                  theme={theme}
+                />
+                <FeedbackPrompt context="syllabus" username={currentProfile.username} />
+              </div>
+            )}
 
-        {/* TAB 4: SYLLABUS */}
-        {activeTab === 'syllabus' && (
-          <div className="space-y-5">
-            <SyllabusView
-              classLevel={currentProfile.classLevel}
-              userSubjects={userSubjects}
-              isChecked={isChecked}
-              toggleCheck={toggleCheck}
-              theme={theme}
-            />
-            <FeedbackPrompt context="syllabus" username={currentProfile.username} />
+            {resourcesSubTab === 'papers' && (
+              <div className="space-y-5">
+                <PapersView
+                  classLevel={currentProfile.classLevel}
+                  userSubjects={userSubjects}
+                  username={currentProfile.username}
+                  theme={theme}
+                />
+                <FeedbackPrompt context="papers" username={currentProfile.username} />
+              </div>
+            )}
           </div>
         )}
 
-        {/* TAB 5: PAPERS */}
-        {activeTab === 'papers' && (
+        {/* TAB 3: TOOLS (Calendar + Study Timer & Stopwatch) */}
+        {activeTab === 'tools' && (
           <div className="space-y-5">
-            <PapersView
-              classLevel={currentProfile.classLevel}
-              userSubjects={userSubjects}
-              username={currentProfile.username}
-              theme={theme}
-            />
-            <FeedbackPrompt context="papers" username={currentProfile.username} />
+            <div className="no-print flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm max-w-md mx-auto">
+              {(
+                [
+                  { id: 'calendar', label: 'Calendar' },
+                  { id: 'timer', label: 'Timer & Stopwatch' },
+                ] as const
+              ).map(({ id, label }) => {
+                const active = toolsSubTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setToolsSubTab(id)}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                      active
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {toolsSubTab === 'calendar' && (
+              <CalendarView
+                userSubjects={userSubjects}
+                onSelectSubject={(id) => {
+                  setSelectedSubjectId(id);
+                  setResourcesSubTab('subjects');
+                  setActiveTab('resources');
+                }}
+                theme={theme}
+              />
+            )}
+
+            {toolsSubTab === 'timer' && (
+              <StudyTimerView
+                username={currentProfile.username}
+                classLevel={currentProfile.classLevel}
+                userSubjects={userSubjects}
+                userEmail={currentProfile.email}
+              />
+            )}
           </div>
         )}
 
-        {/* TAB 6: COMMUNITY */}
+        {/* TAB 4: COMMUNITY */}
         {activeTab === 'community' && (
           <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
             <CommunityApplyPage
@@ -1150,8 +1234,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 py-1.5 grid grid-cols-7 gap-0.5">
+      {/* Mobile Bottom Navigation Bar (4 Clean Tabs) */}
+      <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 grid grid-cols-4 gap-1">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
           return (
