@@ -7,37 +7,42 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   FileText,
+  Flame,
   Layers,
   LogOut,
   MessageSquare,
   PieChart,
-  Users,
+  Share2,
   X,
 } from 'lucide-react';
-import AuthOnboarding, { UserProfile } from './components/AuthOnboarding';
+import AuthOnboarding, {
+  PENDING_SETUP_KEY,
+  UserProfile,
+} from './components/AuthOnboarding';
 import BrandLogo from './components/BrandLogo';
 import CalendarView from './components/CalendarView';
 import CommunityApplyPage from './components/CommunityApplyPage';
+import FeedbackPrompt from './components/FeedbackPrompt';
 import LandingPage from './components/LandingPage';
 import PapersView from './components/PapersView';
+import ShareCardModal from './components/ShareCardModal';
 import SyllabusView from './components/SyllabusView';
 import { SUBJECTS } from './data/boards';
 import {
-  isFirebaseConfigured,
+  isSupabaseConfigured,
   loadUserCloudData,
   saveUserCloudData,
-  signOutGoogle,
+  signOutSupabase,
   submitProjectRequestCloud,
-  subscribeAuth,
-} from './lib/firebase';
-import { SubjectData } from './types/board';
+  subscribeSupabaseAuth,
+} from './lib/supabase';
+import { BoardClass, SubjectData } from './types/board';
 
 const CHECKED_KEY = 'save_my_boards_checked_v1';
-const THEME_KEY = 'save_my_boards_theme_v1';
 const PROFILES_KEY = 'save_my_boards_profiles_v1';
 const ACTIVE_EMAIL_KEY = 'save_my_boards_active_email_v1';
+const STREAK_KEY = 'save_my_boards_streak_v1';
 
-type ThemeId = 'blue' | 'emerald' | 'indigo' | 'rose' | 'slate';
 type ActiveTab =
   | 'subjects'
   | 'practicals'
@@ -46,69 +51,13 @@ type ActiveTab =
   | 'papers'
   | 'community';
 
-const THEMES: Record<
-  ThemeId,
-  {
-    label: string;
-    dot: string;
-    primaryBg: string;
-    primaryHover: string;
-    primaryText: string;
-    softBg: string;
-    softBorder: string;
-    softText: string;
-  }
-> = {
-  blue: {
-    label: 'Cobalt',
-    dot: 'bg-blue-600',
-    primaryBg: 'bg-blue-600',
-    primaryHover: 'hover:bg-blue-700',
-    primaryText: 'text-blue-600',
-    softBg: 'bg-blue-50',
-    softBorder: 'border-blue-200',
-    softText: 'text-blue-700',
-  },
-  emerald: {
-    label: 'Emerald',
-    dot: 'bg-emerald-600',
-    primaryBg: 'bg-emerald-600',
-    primaryHover: 'hover:bg-emerald-700',
-    primaryText: 'text-emerald-600',
-    softBg: 'bg-emerald-50',
-    softBorder: 'border-emerald-200',
-    softText: 'text-emerald-700',
-  },
-  indigo: {
-    label: 'Indigo',
-    dot: 'bg-indigo-600',
-    primaryBg: 'bg-indigo-600',
-    primaryHover: 'hover:bg-indigo-700',
-    primaryText: 'text-indigo-600',
-    softBg: 'bg-indigo-50',
-    softBorder: 'border-indigo-200',
-    softText: 'text-indigo-700',
-  },
-  rose: {
-    label: 'Rose',
-    dot: 'bg-rose-600',
-    primaryBg: 'bg-rose-600',
-    primaryHover: 'hover:bg-rose-700',
-    primaryText: 'text-rose-600',
-    softBg: 'bg-rose-50',
-    softBorder: 'border-rose-200',
-    softText: 'text-rose-700',
-  },
-  slate: {
-    label: 'Ink',
-    dot: 'bg-slate-900',
-    primaryBg: 'bg-slate-900',
-    primaryHover: 'hover:bg-slate-800',
-    primaryText: 'text-slate-900',
-    softBg: 'bg-slate-100',
-    softBorder: 'border-slate-300',
-    softText: 'text-slate-800',
-  },
+const BLUE_THEME = {
+  primaryBg: 'bg-blue-600',
+  primaryHover: 'hover:bg-blue-700',
+  primaryText: 'text-blue-600',
+  softBg: 'bg-blue-50',
+  softBorder: 'border-blue-200',
+  softText: 'text-blue-700',
 };
 
 function getDaysRemaining(isoDate: string): number {
@@ -117,6 +66,13 @@ function getDaysRemaining(isoDate: string): number {
   const [y, m, d] = isoDate.split('-').map(Number);
   const target = new Date(y, m - 1, d);
   return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+function getTodayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
 }
 
 export default function App() {
@@ -137,9 +93,35 @@ export default function App() {
     }
   });
 
+  const [presetClass, setPresetClass] = useState<BoardClass | undefined>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cls = params.get('class');
+    return cls === '10' || cls === '12' ? cls : undefined;
+  });
+
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [showCommunityPage, setShowCommunityPage] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+
+  // Streak & today's count
+  const [streakState, setStreakState] = useState<{
+    streak: number;
+    lastDate: string;
+    todayCount: number;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem(STREAK_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.lastDate === getTodayKey()) return parsed;
+        return { streak: parsed.streak || 1, lastDate: getTodayKey(), todayCount: 0 };
+      }
+    } catch {
+      // ignore
+    }
+    return { streak: 1, lastDate: getTodayKey(), todayCount: 0 };
+  });
 
   // Project contact modal state
   const [showProjectContact, setShowProjectContact] = useState(false);
@@ -153,15 +135,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('subjects');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [practicalScope, setPracticalScope] = useState<'mine' | 'all'>('mine');
-
-  const [themeId, setThemeId] = useState<ThemeId>(() => {
-    try {
-      const saved = localStorage.getItem(THEME_KEY) as ThemeId | null;
-      return saved && THEMES[saved] ? saved : 'blue';
-    } catch {
-      return 'blue';
-    }
-  });
 
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>(() => {
     try {
@@ -202,22 +175,26 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(THEME_KEY, themeId);
+      localStorage.setItem(STREAK_KEY, JSON.stringify(streakState));
     } catch {
       // ignore
     }
-  }, [themeId]);
+  }, [streakState]);
 
-  // Sync Firebase Google Auth session across devices
+  // Sync Supabase Google OAuth session across devices
   useEffect(() => {
-    if (!isFirebaseConfigured) return;
-    const unsub = subscribeAuth(async (user) => {
+    if (!isSupabaseConfigured) return;
+    const unsub = subscribeSupabaseAuth(async (session) => {
+      const user = session?.user;
       if (!user || !user.email) return;
-      const cloud = await loadUserCloudData(user.uid);
+
+      const cleanEmail = user.email.toLowerCase();
+      const cloud = await loadUserCloudData(user.id);
+
       if (cloud?.profile) {
         const prof = {
           ...(cloud.profile as unknown as UserProfile),
-          uid: user.uid,
+          uid: user.id,
         };
         setProfiles((prev) => ({ ...prev, [prof.email]: prof }));
         setActiveEmail(prof.email);
@@ -229,6 +206,35 @@ export default function App() {
             }
             return merged;
           });
+        }
+        localStorage.removeItem(PENDING_SETUP_KEY);
+        return;
+      }
+
+      // Check if user just finished Slide 1 & 2 before Google OAuth redirect
+      const pendingRaw = localStorage.getItem(PENDING_SETUP_KEY);
+      if (pendingRaw) {
+        try {
+          const pending = JSON.parse(pendingRaw);
+          const newProfile: UserProfile = {
+            uid: user.id,
+            email: cleanEmail,
+            username: pending.username || cleanEmail.split('@')[0],
+            avatar: pending.avatar || '🎓',
+            studentType: pending.studentType || 'Regular',
+            classLevel: pending.classLevel || '12',
+            stream: pending.stream,
+            subjectCount: pending.subjectCount || 5,
+            subjectIds: pending.subjectIds || [],
+          };
+          await saveUserCloudData(user.id, {
+            profile: newProfile as unknown as Record<string, unknown>,
+          });
+          setProfiles((prev) => ({ ...prev, [newProfile.email]: newProfile }));
+          setActiveEmail(newProfile.email);
+          localStorage.removeItem(PENDING_SETUP_KEY);
+        } catch {
+          // ignore
         }
       }
     });
@@ -256,24 +262,12 @@ export default function App() {
     return userSubjects.find((s) => s.id === selectedSubjectId) || userSubjects[0];
   }, [userSubjects, selectedSubjectId]);
 
-  const handleLoginComplete = (
-    profile: UserProfile,
-    cloudCheckedIds?: Record<string, boolean>
-  ) => {
+  const handleLoginComplete = (profile: UserProfile) => {
     setProfiles((prev) => ({
       ...prev,
       [profile.email]: profile,
     }));
-    if (cloudCheckedIds) {
-      setCheckedIds((prev) => {
-        const merged = { ...prev };
-        for (const [k, v] of Object.entries(cloudCheckedIds)) {
-          merged[`${profile.email}:${k}`] = v;
-        }
-        return merged;
-      });
-    }
-    if (profile.uid && isFirebaseConfigured) {
+    if (profile.uid && isSupabaseConfigured) {
       void saveUserCloudData(profile.uid, {
         profile: profile as unknown as Record<string, unknown>,
       }).catch(() => {});
@@ -287,7 +281,7 @@ export default function App() {
   };
 
   const handleSignOut = () => {
-    void signOutGoogle().catch(() => {});
+    void signOutSupabase().catch(() => {});
     setActiveEmail(null);
     setIsEditingProfile(false);
     setShowAuth(false);
@@ -297,12 +291,23 @@ export default function App() {
 
   const toggleCheck = (id: string) => {
     const key = currentProfile ? `${currentProfile.email}:${id}` : id;
+    const wasChecked = !!checkedIds[key];
+
+    if (!wasChecked) {
+      const today = getTodayKey();
+      setStreakState((prev) => ({
+        streak: prev.lastDate === today ? Math.max(1, prev.streak) : prev.streak + 1,
+        lastDate: today,
+        todayCount: prev.lastDate === today ? prev.todayCount + 1 : 1,
+      }));
+    }
+
     setCheckedIds((prev) => {
       const next = {
         ...prev,
         [key]: !prev[key],
       };
-      if (currentProfile?.uid && isFirebaseConfigured) {
+      if (currentProfile?.uid && isSupabaseConfigured) {
         const prefix = `${currentProfile.email}:`;
         const userChecked: Record<string, boolean> = {};
         for (const [k, v] of Object.entries(next)) {
@@ -338,7 +343,10 @@ export default function App() {
   if ((!currentProfile || !activeSubject) && !showAuth) {
     return (
       <LandingPage
-        onStartLogin={() => setShowAuth(true)}
+        onStartLogin={(cls) => {
+          if (cls) setPresetClass(cls);
+          setShowAuth(true);
+        }}
         onOpenCommunity={() => setShowCommunityPage(true)}
         onQuickLogin={(prof) => handleLoginComplete(prof)}
         savedProfiles={Object.values(profiles)}
@@ -352,6 +360,7 @@ export default function App() {
         onComplete={handleLoginComplete}
         existingProfiles={profiles}
         initialProfile={isEditingProfile ? currentProfile : null}
+        presetClass={presetClass}
         onCancelEdit={
           isEditingProfile
             ? () => setIsEditingProfile(false)
@@ -361,7 +370,7 @@ export default function App() {
     );
   }
 
-  const theme = THEMES.blue;
+  const theme = BLUE_THEME;
   const daysLeft = getDaysRemaining(activeSubject.examDate);
   const practicalDoneCount = activeSubject.practicalChecklist.filter((item) =>
     isChecked(item.id)
@@ -370,6 +379,34 @@ export default function App() {
   const activeSubjectChaptersDone = activeSubjectChapters.filter((c) =>
     isChecked(c.id)
   ).length;
+  const activeChaptersLeft = Math.max(
+    0,
+    activeSubjectChapters.length - activeSubjectChaptersDone
+  );
+  const activeProgressPct =
+    activeSubjectChapters.length > 0
+      ? Math.round(
+          (activeSubjectChaptersDone / activeSubjectChapters.length) * 100
+        )
+      : 0;
+
+  const totalChaptersAll = userSubjects.reduce(
+    (sum, s) => sum + s.syllabus.reduce((uSum, u) => uSum + u.chapters.length, 0),
+    0
+  );
+  const totalChaptersDoneAll = userSubjects.reduce(
+    (sum, s) =>
+      sum +
+      s.syllabus.reduce(
+        (uSum, u) => uSum + u.chapters.filter((c) => isChecked(c.id)).length,
+        0
+      ),
+    0
+  );
+
+  const firstExamDays = userSubjects[0]
+    ? getDaysRemaining(userSubjects[0].examDate)
+    : 77;
 
   const practicalsList = practicalScope === 'mine' ? userSubjects : allClassSubjects;
 
@@ -379,7 +416,7 @@ export default function App() {
     { id: 'calendar', label: 'Calendar', icon: CalendarIcon },
     { id: 'syllabus', label: 'Syllabus', icon: BookOpen },
     { id: 'papers', label: 'Papers', icon: FileSpreadsheet },
-    { id: 'community', label: 'Community', icon: Users },
+    { id: 'community', label: 'Community', icon: MessageSquare },
   ] as const;
 
   const openContactModal = (subjectName?: string) => {
@@ -397,7 +434,7 @@ export default function App() {
       <button
         type="button"
         onClick={() => openContactModal(subjectName)}
-        className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl ${theme.primaryBg} ${theme.primaryHover} text-white text-xs font-semibold transition-colors`}
+        className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
       >
         <MessageSquare className="w-3.5 h-3.5" />
         <span>Contact</span>
@@ -434,8 +471,26 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Controls: Profile + Sign Out */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Controls: Streak + Share + Profile + Sign Out */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <span
+              title="Daily Study Streak"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold"
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-600" />
+              <span>{streakState.streak}d</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setShowShareModal(true)}
+              title="Share Progress Card"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+            >
+              <Share2 className="w-3.5 h-3.5 text-blue-600" />
+              <span className="hidden sm:inline">Share</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setIsEditingProfile(true)}
@@ -453,7 +508,7 @@ export default function App() {
                   currentProfile.avatar || '🎓'
                 )}
               </span>
-              <span className="font-mono text-xs font-semibold max-w-[85px] truncate">
+              <span className="text-xs font-semibold max-w-[85px] truncate">
                 @{currentProfile.username}
               </span>
             </button>
@@ -475,6 +530,26 @@ export default function App() {
         {/* TAB 1: SUBJECTS */}
         {activeTab === 'subjects' && (
           <div className="space-y-5">
+            {/* Calm Encouraging Banner */}
+            <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs sm:text-sm font-semibold text-slate-700">
+                {streakState.todayCount > 0
+                  ? `${streakState.todayCount} item${
+                      streakState.todayCount === 1 ? '' : 's'
+                    } done today, nice.`
+                  : 'One calm step at a time. Pick a chapter when ready.'}
+              </div>
+              <div className="flex items-center gap-3 text-xs font-bold">
+                <span className="text-slate-600">
+                  {activeChaptersLeft} chapters left in {activeSubject.name}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700">
+                  {activeProgressPct}%
+                </span>
+              </div>
+            </div>
+
+            {/* Subject Pills */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
               {userSubjects.map((subj) => {
                 const isSelected = subj.id === activeSubject.id;
@@ -494,7 +569,7 @@ export default function App() {
                       {subj.name}
                     </span>
                     <span
-                      className={`font-mono text-xs px-1.5 py-0.5 rounded ${
+                      className={`text-xs px-1.5 py-0.5 rounded ${
                         isSelected
                           ? 'bg-white/20 text-white'
                           : 'bg-slate-100 text-slate-500'
@@ -507,24 +582,42 @@ export default function App() {
               })}
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                  {activeSubject.name}
-                </h1>
-                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
-                  {activeSubject.code}
-                </span>
-                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
-                  {activeSubject.examDateDisplay} · {activeSubject.examTime}
+            {/* Subject Header & Progress Bar */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+                    {activeSubject.name}
+                  </h1>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
+                    {activeSubject.code}
+                  </span>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
+                    {activeSubject.examDateDisplay} · {activeSubject.examTime}
+                  </span>
+                </div>
+
+                <span
+                  className={`text-sm font-bold px-3 py-1.5 rounded-xl ${theme.softBg} ${theme.softText}`}
+                >
+                  {daysLeft > 0 ? `${daysLeft} days left` : 'Completed'}
                 </span>
               </div>
 
-              <span
-                className={`font-mono text-sm font-bold px-3 py-1.5 rounded-xl ${theme.softBg} ${theme.softText}`}
-              >
-                {daysLeft > 0 ? `${daysLeft} days left` : 'Completed'}
-              </span>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs font-semibold text-slate-500">
+                  <span>Subject Progress</span>
+                  <span>
+                    {activeSubjectChaptersDone}/{activeSubjectChapters.length} chapters
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full bg-blue-600 rounded-full transition-all duration-300"
+                    style={{ width: `${activeProgressPct}%` }}
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -535,7 +628,7 @@ export default function App() {
                     <PieChart className={`w-5 h-5 ${theme.primaryText}`} />
                     <h2 className="text-base font-bold text-slate-900">Theory</h2>
                   </div>
-                  <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white">
                     {activeSubject.theoryMarks} Marks
                   </span>
                 </div>
@@ -543,11 +636,10 @@ export default function App() {
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs font-semibold">
                     <span className="text-slate-700">
-                      Theory <span className="font-mono">{activeSubject.theoryMarks}</span>
+                      Theory {activeSubject.theoryMarks}
                     </span>
                     <span className={theme.primaryText}>
-                      {activeSubject.practicalLabel}{' '}
-                      <span className="font-mono">{activeSubject.practicalMarks}</span>
+                      {activeSubject.practicalLabel} {activeSubject.practicalMarks}
                     </span>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
@@ -569,7 +661,7 @@ export default function App() {
                       className="py-2.5 flex items-center justify-between gap-4 text-sm"
                     >
                       <span className="text-slate-700 font-medium">{unit.name}</span>
-                      <span className="font-mono font-semibold text-slate-900 shrink-0">
+                      <span className="font-semibold text-slate-900 shrink-0">
                         {unit.marks}
                       </span>
                     </div>
@@ -581,7 +673,7 @@ export default function App() {
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                       Chapters
                     </span>
-                    <span className="font-mono text-xs font-semibold text-slate-600">
+                    <span className="text-xs font-semibold text-slate-600">
                       {activeSubjectChaptersDone}/{activeSubjectChapters.length}
                     </span>
                   </div>
@@ -595,7 +687,7 @@ export default function App() {
                             key={chap.id}
                             type="button"
                             onClick={() => toggleCheck(chap.id)}
-                            className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
+                            className={`w-full flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all ${
                               checked
                                 ? `${theme.softBg} ${theme.softBorder} text-slate-500`
                                 : 'bg-slate-50/50 border-slate-200/80 hover:border-slate-300 hover:bg-white text-slate-800'
@@ -635,7 +727,7 @@ export default function App() {
                     </h2>
                   </div>
                   <span
-                    className={`font-mono text-xs font-bold px-2.5 py-1 rounded-lg ${theme.primaryBg} text-white`}
+                    className={`text-xs font-bold px-2.5 py-1 rounded-lg ${theme.primaryBg} text-white`}
                   >
                     {activeSubject.practicalMarks} Marks
                   </span>
@@ -648,7 +740,7 @@ export default function App() {
                     <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       Dates
                     </div>
-                    <div className="mt-1 font-mono text-sm font-bold text-slate-900">
+                    <div className="mt-1 text-sm font-bold text-slate-900">
                       {activeSubject.practicalWindow}
                     </div>
                   </div>
@@ -669,7 +761,7 @@ export default function App() {
                       className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm"
                     >
                       <span className="text-slate-700 font-medium">{part.item}</span>
-                      <span className="font-mono font-semibold text-slate-900 shrink-0">
+                      <span className="font-semibold text-slate-900 shrink-0">
                         {part.marks}
                       </span>
                     </div>
@@ -680,9 +772,9 @@ export default function App() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                       <ClipboardCheck className="w-4 h-4" />
-                      <span>Assignments & File Checklist</span>
+                      <span>Assignments &amp; File Checklist</span>
                     </div>
-                    <span className="font-mono text-xs font-semibold text-slate-600">
+                    <span className="text-xs font-semibold text-slate-600">
                       {practicalDoneCount}/{activeSubject.practicalChecklist.length}
                     </span>
                   </div>
@@ -695,7 +787,7 @@ export default function App() {
                           key={item.id}
                           type="button"
                           onClick={() => toggleCheck(item.id)}
-                          className={`w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-all ${
+                          className={`w-full flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
                             checked
                               ? `${theme.softBg} ${theme.softBorder} text-slate-600`
                               : 'bg-white border-slate-200 hover:border-slate-300 text-slate-800'
@@ -724,6 +816,8 @@ export default function App() {
                 </div>
               </section>
             </div>
+
+            <FeedbackPrompt context="subjects" username={currentProfile.username} />
           </div>
         )}
 
@@ -736,7 +830,7 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <FileText className={`w-5 h-5 ${theme.primaryText}`} />
                 <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-slate-900">
-                  CBSE Practicals & Internal Assessment
+                  CBSE Practicals &amp; Internal Assessment
                 </h1>
               </div>
 
@@ -777,12 +871,12 @@ export default function App() {
                       <h2 className="text-base font-bold text-slate-900">
                         {subj.name}
                       </h2>
-                      <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
                         {subj.code}
                       </span>
                     </div>
                     <span
-                      className={`font-mono text-xs font-bold px-2.5 py-1 rounded-lg ${theme.softBg} ${theme.softText}`}
+                      className={`text-xs font-bold px-2.5 py-1 rounded-lg ${theme.softBg} ${theme.softText}`}
                     >
                       {subj.practicalMarks} Marks · {subj.practicalLabel}
                     </span>
@@ -795,7 +889,7 @@ export default function App() {
                         className="px-3.5 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm"
                       >
                         <span className="text-slate-700 font-medium">{part.item}</span>
-                        <span className="font-mono font-semibold text-slate-900 shrink-0">
+                        <span className="font-semibold text-slate-900 shrink-0">
                           {part.marks}
                         </span>
                       </div>
@@ -816,7 +910,7 @@ export default function App() {
                     ))}
                   </div>
 
-                  <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100 text-[11px] font-mono text-slate-500">
+                  <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100 text-[11px] text-slate-500">
                     <span>{subj.practicalWindow}</span>
                     <span>{subj.passingRule}</span>
                   </div>
@@ -826,7 +920,7 @@ export default function App() {
           </section>
         )}
 
-        {/* TAB 3: RING-BOUND CALENDAR */}
+        {/* TAB 3: CALENDAR */}
         {activeTab === 'calendar' && (
           <CalendarView
             userSubjects={userSubjects}
@@ -838,25 +932,31 @@ export default function App() {
           />
         )}
 
-        {/* TAB 4: SYLLABUS MATRIX */}
+        {/* TAB 4: SYLLABUS */}
         {activeTab === 'syllabus' && (
-          <SyllabusView
-            classLevel={currentProfile.classLevel}
-            userSubjects={userSubjects}
-            isChecked={isChecked}
-            toggleCheck={toggleCheck}
-            theme={theme}
-          />
+          <div className="space-y-5">
+            <SyllabusView
+              classLevel={currentProfile.classLevel}
+              userSubjects={userSubjects}
+              isChecked={isChecked}
+              toggleCheck={toggleCheck}
+              theme={theme}
+            />
+            <FeedbackPrompt context="syllabus" username={currentProfile.username} />
+          </div>
         )}
 
         {/* TAB 5: PAPERS */}
         {activeTab === 'papers' && (
-          <PapersView
-            classLevel={currentProfile.classLevel}
-            userSubjects={userSubjects}
-            username={currentProfile.username}
-            theme={theme}
-          />
+          <div className="space-y-5">
+            <PapersView
+              classLevel={currentProfile.classLevel}
+              userSubjects={userSubjects}
+              username={currentProfile.username}
+              theme={theme}
+            />
+            <FeedbackPrompt context="papers" username={currentProfile.username} />
+          </div>
         )}
 
         {/* TAB 6: COMMUNITY */}
@@ -881,7 +981,7 @@ export default function App() {
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold transition-colors ${
+              className={`flex flex-col items-center justify-center py-2 rounded-xl text-[10px] font-semibold transition-colors ${
                 active ? `${theme.primaryText}` : 'text-slate-500'
               }`}
             >
@@ -891,6 +991,19 @@ export default function App() {
           );
         })}
       </nav>
+
+      {/* Shareable Progress Card Modal */}
+      {showShareModal && (
+        <ShareCardModal
+          username={currentProfile.username}
+          classLevel={currentProfile.classLevel}
+          daysToFirstExam={firstExamDays}
+          doneChapters={totalChaptersDoneAll}
+          totalChapters={totalChaptersAll}
+          streak={streakState.streak}
+          onClose={() => setShowShareModal(false)}
+        />
+      )}
 
       {/* Project Contact Modal */}
       {showProjectContact && (
@@ -918,7 +1031,7 @@ export default function App() {
                 </div>
                 <p className="text-xs text-slate-600">
                   <span className="font-semibold">{projectSubject}</span> · {projectTopic}. We will reach out at{' '}
-                  <span className="font-mono">{projectContactInfo}</span>.
+                  <span>{projectContactInfo}</span>.
                 </p>
                 <button
                   type="button"

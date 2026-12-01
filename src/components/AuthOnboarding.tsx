@@ -1,12 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Check } from 'lucide-react';
 import { SUBJECTS } from '../data/boards';
-import {
-  isFirebaseConfigured,
-  loadUserCloudData,
-  saveUserCloudData,
-  signInWithGooglePopup,
-} from '../lib/firebase';
+import { isSupabaseConfigured, signInWithGoogleSupabase } from '../lib/supabase';
 import { BoardClass, Stream } from '../types/board';
 import BrandLogo from './BrandLogo';
 
@@ -23,9 +18,10 @@ export interface UserProfile {
 }
 
 interface AuthOnboardingProps {
-  onComplete: (profile: UserProfile, cloudCheckedIds?: Record<string, boolean>) => void;
+  onComplete: (profile: UserProfile) => void;
   existingProfiles: Record<string, UserProfile>;
   initialProfile?: UserProfile | null;
+  presetClass?: BoardClass;
   onCancelEdit?: () => void;
 }
 
@@ -67,6 +63,8 @@ const CLASS10_DEFAULTS = [
   'c10-it',
 ];
 
+export const PENDING_SETUP_KEY = 'save_my_boards_pending_setup_v1';
+
 function GoogleLogo() {
   return (
     <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -94,8 +92,10 @@ export default function AuthOnboarding({
   onComplete,
   existingProfiles,
   initialProfile,
+  presetClass,
   onCancelEdit,
 }: AuthOnboardingProps) {
+  const defaultCls = initialProfile?.classLevel || presetClass || '12';
   const [step, setStep] = useState<'slide1' | 'slide2' | 'google' | 'returning'>(
     'slide1'
   );
@@ -107,9 +107,7 @@ export default function AuthOnboarding({
   const [studentType, setStudentType] = useState<'Regular' | 'Dummy'>(
     initialProfile?.studentType || 'Regular'
   );
-  const [classLevel, setClassLevel] = useState<BoardClass>(
-    initialProfile?.classLevel || '12'
-  );
+  const [classLevel, setClassLevel] = useState<BoardClass>(defaultCls);
   const [stream, setStream] = useState<Exclude<Stream, 'Core'>>(
     initialProfile?.stream || 'Science'
   );
@@ -117,7 +115,10 @@ export default function AuthOnboarding({
     initialProfile?.subjectCount || 5
   );
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>(
-    initialProfile?.subjectIds || STREAM_DEFAULTS.Science.slice(0, 5)
+    initialProfile?.subjectIds ||
+      (defaultCls === '10'
+        ? CLASS10_DEFAULTS.slice(0, 5)
+        : STREAM_DEFAULTS.Science.slice(0, 5))
   );
   const [showAllStreamSubjects, setShowAllStreamSubjects] = useState(false);
 
@@ -218,60 +219,31 @@ export default function AuthOnboarding({
     setStep('google');
   };
 
-  const handleFirebaseGoogleSignIn = async () => {
+  const handleSupabaseGoogleSignIn = async () => {
     setAuthError('');
     setIsLoading(true);
     try {
-      const user = await signInWithGooglePopup();
-      if (!user || !user.email) {
-        setAuthError('Google sign-in did not return an email.');
-        setIsLoading(false);
-        return;
-      }
-
-      const cleanEmail = user.email.toLowerCase();
-      const cloudData = await loadUserCloudData(user.uid);
-
-      if (step === 'returning' && cloudData?.profile) {
-        onComplete(
-          { ...(cloudData.profile as unknown as UserProfile), uid: user.uid },
-          cloudData.checkedIds
+      if (step === 'google') {
+        localStorage.setItem(
+          PENDING_SETUP_KEY,
+          JSON.stringify({
+            username: username.trim().replace(/^@/, ''),
+            avatar,
+            studentType,
+            classLevel,
+            stream: classLevel === '12' ? stream : undefined,
+            subjectCount,
+            subjectIds: selectedSubjectIds,
+          })
         );
-        return;
+      } else {
+        localStorage.removeItem(PENDING_SETUP_KEY);
       }
-
-      if (step === 'returning' && !cloudData?.profile) {
-        setEmail(cleanEmail);
-        if (user.displayName && !username) {
-          setUsername(user.displayName.toLowerCase().replace(/\s+/g, '_'));
-        }
-        setStep('slide1');
-        setIsLoading(false);
-        return;
-      }
-
-      const newProfile: UserProfile = {
-        uid: user.uid,
-        email: cleanEmail,
-        username: username.trim().replace(/^@/, ''),
-        avatar: avatar || user.photoURL || '🎓',
-        studentType,
-        classLevel,
-        stream: classLevel === '12' ? stream : undefined,
-        subjectCount,
-        subjectIds: selectedSubjectIds,
-      };
-
-      await saveUserCloudData(user.uid, {
-        profile: newProfile as unknown as Record<string, unknown>,
-      });
-
-      onComplete(newProfile, cloudData?.checkedIds);
+      await signInWithGoogleSupabase();
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Google sign-in failed. Try again.';
       setAuthError(msg);
-    } finally {
       setIsLoading(false);
     }
   };
@@ -586,7 +558,7 @@ export default function AuthOnboarding({
           </div>
         )}
 
-        {/* SLIDE 3 (OR RETURNING): GOOGLE AUTH */}
+        {/* SLIDE 3 (OR RETURNING): SUPABASE GOOGLE AUTH */}
         {(step === 'google' || step === 'returning') && (
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
@@ -605,17 +577,17 @@ export default function AuthOnboarding({
               </div>
             </div>
 
-            {isFirebaseConfigured ? (
+            {isSupabaseConfigured ? (
               <div className="space-y-3">
                 <button
                   type="button"
                   disabled={isLoading}
-                  onClick={handleFirebaseGoogleSignIn}
+                  onClick={handleSupabaseGoogleSignIn}
                   className="w-full flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-sm font-semibold text-slate-800 transition-colors shadow-sm"
                 >
                   <GoogleLogo />
                   <span>
-                    {isLoading ? 'Signing in...' : 'Continue with Google'}
+                    {isLoading ? 'Redirecting to Google...' : 'Continue with Google'}
                   </span>
                 </button>
                 {authError && (

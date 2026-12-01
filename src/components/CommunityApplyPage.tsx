@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-import { submitCommunityAppCloud } from '../lib/firebase';
+import { submitCommunityAppCloud } from '../lib/supabase';
 
 interface CommunityApplyPageProps {
   onBack?: () => void;
