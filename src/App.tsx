@@ -278,12 +278,30 @@ export default function App() {
       setIsOAuthLoading(false);
     };
 
-    void supabase.auth.getSession().then(({ data }) => {
-      void handleSession(data.session);
-    });
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    if (code) {
+      void supabase.auth.exchangeCodeForSession(code).then(({ data }) => {
+        window.history.replaceState({}, '', window.location.pathname);
+        if (data.session) {
+          void handleSession(data.session);
+        } else {
+          setIsOAuthLoading(false);
+        }
+      });
+    } else {
+      void supabase.auth.getSession().then(({ data }) => {
+        if (window.location.hash.includes('access_token=')) {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+        void handleSession(data.session);
+      });
+    }
 
     const unsub = subscribeSupabaseAuth((session) => {
-      void handleSession(session);
+      if (session) {
+        void handleSession(session);
+      }
     });
     return unsub;
   }, []);

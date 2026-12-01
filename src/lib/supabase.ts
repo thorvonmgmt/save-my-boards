@@ -1,18 +1,28 @@
 import { createClient, Session, User } from '@supabase/supabase-js';
 
-const env = (import.meta as unknown as { env?: Record<string, string> }).env || {};
+// Access import.meta.env statically so Vite inlines Vercel env vars at build time
+const supabaseUrl =
+  import.meta.env.VITE_SUPABASE_URL ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_URL ||
+  '';
 
-const supabaseUrl = env.VITE_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey =
-  env.VITE_SUPABASE_ANON_KEY ||
-  env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   '';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        flowType: 'pkce',
+        detectSessionInUrl: true,
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    })
   : null;
 
 export async function signInWithGoogleSupabase(): Promise<void> {
@@ -20,10 +30,14 @@ export async function signInWithGoogleSupabase(): Promise<void> {
   const redirectTo = window.location.hostname.endsWith('vercel.app')
     ? 'https://savemyboards.vercel.app'
     : window.location.origin;
+
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
       redirectTo,
+      queryParams: {
+        prompt: 'select_account',
+      },
     },
   });
   if (error) throw error;
