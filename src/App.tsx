@@ -240,6 +240,14 @@ export default function App() {
       if (pendingRaw) {
         try {
           const pending = JSON.parse(pendingRaw);
+          const fallbackSubjects =
+            pending.classLevel === '10'
+              ? ['c10-maths', 'c10-english', 'c10-science', 'c10-sst', 'c10-hindi']
+              : ['c12-english', 'c12-physics', 'c12-chemistry', 'c12-maths', 'c12-cs'];
+          const finalSubjectIds =
+            Array.isArray(pending.subjectIds) && pending.subjectIds.length > 0
+              ? pending.subjectIds
+              : fallbackSubjects;
           const newProfile: UserProfile = {
             uid: user.id,
             email: cleanEmail,
@@ -248,8 +256,8 @@ export default function App() {
             studentType: pending.studentType || 'Regular',
             classLevel: pending.classLevel || '12',
             stream: pending.stream,
-            subjectCount: pending.subjectCount || 5,
-            subjectIds: pending.subjectIds || [],
+            subjectCount: pending.subjectCount || finalSubjectIds.length,
+            subjectIds: finalSubjectIds,
           };
           setProfiles((prev) => ({ ...prev, [newProfile.email]: newProfile }));
           setActiveEmail(newProfile.email);
@@ -278,32 +286,47 @@ export default function App() {
       setIsOAuthLoading(false);
     };
 
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
-    if (code) {
-      void supabase.auth.exchangeCodeForSession(code).then(({ data }) => {
-        window.history.replaceState({}, '', window.location.pathname);
-        if (data.session) {
-          void handleSession(data.session);
-        } else {
-          setIsOAuthLoading(false);
-        }
-      });
-    } else {
-      void supabase.auth.getSession().then(({ data }) => {
-        if (window.location.hash.includes('access_token=')) {
+    let handled = false;
+    const safeHandleSession = async (
+      session: { user?: { id: string; email?: string; user_metadata?: Record<string, string> } } | null
+    ) => {
+      if (session?.user && handled) return;
+      if (session?.user) {
+        handled = true;
+        if (window.location.search.includes('code=') || window.location.hash.includes('access_token=')) {
           window.history.replaceState({}, '', window.location.pathname);
         }
-        void handleSession(data.session);
-      });
-    }
+      }
+      await handleSession(session);
+    };
 
     const unsub = subscribeSupabaseAuth((session) => {
       if (session) {
-        void handleSession(session);
+        void safeHandleSession(session);
       }
     });
-    return unsub;
+
+    // Check existing session (after Supabase's detectSessionInUrl finishes)
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        void safeHandleSession(data.session);
+      } else if (
+        !window.location.search.includes('code=') &&
+        !window.location.hash.includes('access_token=')
+      ) {
+        setIsOAuthLoading(false);
+      }
+    });
+
+    // Safety timeout so loading spinner never gets stuck
+    const timer = window.setTimeout(() => {
+      setIsOAuthLoading(false);
+    }, 5000);
+
+    return () => {
+      window.clearTimeout(timer);
+      unsub();
+    };
   }, []);
 
   const userSubjects = useMemo(() => {
