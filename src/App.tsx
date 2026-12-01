@@ -35,6 +35,7 @@ import {
   signOutSupabase,
   submitProjectRequestCloud,
   subscribeSupabaseAuth,
+  supabase,
 } from './lib/supabase';
 import { BoardClass, SubjectData } from './types/board';
 
@@ -103,6 +104,18 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [showCommunityPage, setShowCommunityPage] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [isOAuthLoading, setIsOAuthLoading] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.location.search.includes('code=') ||
+      window.location.hash.includes('access_token=')
+    );
+  });
+  const [oauthUser, setOauthUser] = useState<{
+    uid: string;
+    email: string;
+    username: string;
+  } | null>(null);
 
   // Streak & today's count
   const [streakState, setStreakState] = useState<{
@@ -183,35 +196,46 @@ export default function App() {
 
   // Sync Supabase Google OAuth session across devices
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    const unsub = subscribeSupabaseAuth(async (session) => {
+    if (!isSupabaseConfigured || !supabase) {
+      setIsOAuthLoading(false);
+      return;
+    }
+
+    const handleSession = async (session: { user?: { id: string; email?: string; user_metadata?: Record<string, string> } } | null) => {
       const user = session?.user;
-      if (!user || !user.email) return;
-
-      const cleanEmail = user.email.toLowerCase();
-      const cloud = await loadUserCloudData(user.id);
-
-      if (cloud?.profile) {
-        const prof = {
-          ...(cloud.profile as unknown as UserProfile),
-          uid: user.id,
-        };
-        setProfiles((prev) => ({ ...prev, [prof.email]: prof }));
-        setActiveEmail(prof.email);
-        if (cloud.checkedIds) {
-          setCheckedIds((prev) => {
-            const merged = { ...prev };
-            for (const [k, v] of Object.entries(cloud.checkedIds || {})) {
-              merged[`${prof.email}:${k}`] = v;
-            }
-            return merged;
-          });
-        }
-        localStorage.removeItem(PENDING_SETUP_KEY);
+      if (!user || !user.email) {
+        setIsOAuthLoading(false);
         return;
       }
 
-      // Check if user just finished Slide 1 & 2 before Google OAuth redirect
+      const cleanEmail = user.email.toLowerCase();
+      try {
+        const cloud = await loadUserCloudData(user.id);
+        if (cloud?.profile) {
+          const prof = {
+            ...(cloud.profile as unknown as UserProfile),
+            uid: user.id,
+          };
+          setProfiles((prev) => ({ ...prev, [prof.email]: prof }));
+          setActiveEmail(prof.email);
+          if (cloud.checkedIds) {
+            setCheckedIds((prev) => {
+              const merged = { ...prev };
+              for (const [k, v] of Object.entries(cloud.checkedIds || {})) {
+                merged[`${prof.email}:${k}`] = v;
+              }
+              return merged;
+            });
+          }
+          localStorage.removeItem(PENDING_SETUP_KEY);
+          setShowAuth(false);
+          setIsOAuthLoading(false);
+          return;
+        }
+      } catch {
+        // continue to local/pending fallback
+      }
+
       const pendingRaw = localStorage.getItem(PENDING_SETUP_KEY);
       if (pendingRaw) {
         try {
@@ -227,16 +251,39 @@ export default function App() {
             subjectCount: pending.subjectCount || 5,
             subjectIds: pending.subjectIds || [],
           };
-          await saveUserCloudData(user.id, {
-            profile: newProfile as unknown as Record<string, unknown>,
-          });
           setProfiles((prev) => ({ ...prev, [newProfile.email]: newProfile }));
           setActiveEmail(newProfile.email);
           localStorage.removeItem(PENDING_SETUP_KEY);
+          setShowAuth(false);
+          setIsOAuthLoading(false);
+          void saveUserCloudData(user.id, {
+            profile: newProfile as unknown as Record<string, unknown>,
+          }).catch(() => {});
+          return;
         } catch {
           // ignore
         }
       }
+
+      // Signed in with Google directly without prior setup: open Slide 1 with Google email bound
+      const fallbackName =
+        user.user_metadata?.full_name?.toLowerCase().replace(/\s+/g, '_') ||
+        cleanEmail.split('@')[0];
+      setOauthUser({
+        uid: user.id,
+        email: cleanEmail,
+        username: fallbackName,
+      });
+      setShowAuth(true);
+      setIsOAuthLoading(false);
+    };
+
+    void supabase.auth.getSession().then(({ data }) => {
+      void handleSession(data.session);
+    });
+
+    const unsub = subscribeSupabaseAuth((session) => {
+      void handleSession(session);
     });
     return unsub;
   }, []);
@@ -276,6 +323,7 @@ export default function App() {
     setSelectedSubjectId(profile.subjectIds[0] || '');
     setIsEditingProfile(false);
     setShowAuth(false);
+    setOauthUser(null);
     setShowCommunityPage(false);
     setActiveTab('subjects');
   };
@@ -285,6 +333,7 @@ export default function App() {
     setActiveEmail(null);
     setIsEditingProfile(false);
     setShowAuth(false);
+    setOauthUser(null);
     setShowCommunityPage(false);
     setActiveTab('subjects');
   };
@@ -328,6 +377,17 @@ export default function App() {
     return !!checkedIds[key];
   };
 
+  if (isOAuthLoading) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FB] flex flex-col items-center justify-center gap-3 p-4">
+        <BrandLogo />
+        <p className="text-sm font-semibold text-slate-600">
+          Signing you in with Google...
+        </p>
+      </div>
+    );
+  }
+
   if (showCommunityPage) {
     return (
       <CommunityApplyPage
@@ -359,12 +419,34 @@ export default function App() {
       <AuthOnboarding
         onComplete={handleLoginComplete}
         existingProfiles={profiles}
-        initialProfile={isEditingProfile ? currentProfile : null}
+        initialProfile={
+          isEditingProfile
+            ? currentProfile
+            : oauthUser
+            ? {
+                uid: oauthUser.uid,
+                email: oauthUser.email,
+                username: oauthUser.username,
+                avatar: '🎓',
+                studentType: 'Regular',
+                classLevel: presetClass || '12',
+                stream: 'Science',
+                subjectCount: 5,
+                subjectIds:
+                  presetClass === '10'
+                    ? ['c10-maths', 'c10-english', 'c10-science', 'c10-sst', 'c10-hindi']
+                    : ['c12-english', 'c12-physics', 'c12-chemistry', 'c12-maths', 'c12-cs'],
+              }
+            : null
+        }
         presetClass={presetClass}
         onCancelEdit={
           isEditingProfile
             ? () => setIsEditingProfile(false)
-            : () => setShowAuth(false)
+            : () => {
+                setOauthUser(null);
+                setShowAuth(false);
+              }
         }
       />
     );
