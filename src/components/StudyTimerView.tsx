@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { SubjectData } from '../types/board';
+import { drawBoardBuddyOnCanvas } from '../utils/drawBoardBuddy';
 import { MiniBoardBuddy } from './BoardMascot';
 
 export interface StudySession {
@@ -285,6 +286,9 @@ export default function StudyTimerView({
     ctx.fillStyle = '#60A5FA';
     ctx.font = 'bold 34px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('savemyboards.vercel.app', 128, 1720);
+
+    // Draw Board Buddy on Story Card
+    drawBoardBuddyOnCanvas(ctx, 730, 1585, 1.85);
 
     setStoryDataUrl(canvas.toDataURL('image/png'));
   }, [shareSession, username, classLevel, daysToFirstExam, streak, sessions.length]);

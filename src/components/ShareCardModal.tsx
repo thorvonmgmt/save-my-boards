@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Share2, X } from 'lucide-react';
+import { drawBoardBuddyOnCanvas } from '../utils/drawBoardBuddy';
 
 interface ShareCardModalProps {
   username: string;
@@ -148,6 +149,9 @@ export default function ShareCardModal({
     ctx.fillStyle = '#2563EB';
     ctx.font = 'bold 30px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('savemyboards.vercel.app', 140, 1170);
+
+    // Draw Board Buddy on Share Card
+    drawBoardBuddyOnCanvas(ctx, 735, 1065, 1.65);
 
     setDataUrl(canvas.toDataURL('image/png'));
   }, [cardType, username, classLevel, daysToFirstExam, doneChapters, totalChapters, streak, pct]);
