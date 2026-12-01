@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+import { submitCommunityAppCloud } from '../lib/firebase';
 
 interface CommunityApplyPageProps {
   onBack?: () => void;
@@ -143,6 +144,15 @@ export default function CommunityApplyPage({
     } catch {
       // ignore
     }
+    void submitCommunityAppCloud({
+      username: username.trim(),
+      email: email.trim(),
+      classLevel,
+      stream: classLevel === '12' ? stream : 'General',
+      schoolType,
+      goal,
+      groupLabel: selectedGroup.label,
+    }).catch(() => {});
     setSubmitted(true);
   };
 

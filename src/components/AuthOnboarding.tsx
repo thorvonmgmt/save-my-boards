@@ -1,10 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Check } from 'lucide-react';
 import { SUBJECTS } from '../data/boards';
+import {
+  isFirebaseConfigured,
+  loadUserCloudData,
+  saveUserCloudData,
+  signInWithGooglePopup,
+} from '../lib/firebase';
 import { BoardClass, Stream } from '../types/board';
 import BrandLogo from './BrandLogo';
 
 export interface UserProfile {
+  uid?: string;
   email: string;
   username: string;
   avatar?: string;
@@ -16,29 +23,10 @@ export interface UserProfile {
 }
 
 interface AuthOnboardingProps {
-  onComplete: (profile: UserProfile) => void;
+  onComplete: (profile: UserProfile, cloudCheckedIds?: Record<string, boolean>) => void;
   existingProfiles: Record<string, UserProfile>;
   initialProfile?: UserProfile | null;
   onCancelEdit?: () => void;
-}
-
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        id?: {
-          initialize: (config: {
-            client_id: string;
-            callback: (response: { credential: string }) => void;
-          }) => void;
-          renderButton: (
-            element: HTMLElement,
-            options: Record<string, unknown>
-          ) => void;
-        };
-      };
-    };
-  }
 }
 
 const PRESET_AVATARS = ['🎓', '⚡', '🚀', '📚', '🧠', '🎯'];
@@ -102,15 +90,6 @@ function GoogleLogo() {
   );
 }
 
-function decodeJwtPayload(token: string): { email?: string; picture?: string } {
-  try {
-    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(base64));
-  } catch {
-    return {};
-  }
-}
-
 export default function AuthOnboarding({
   onComplete,
   existingProfiles,
@@ -121,7 +100,8 @@ export default function AuthOnboarding({
     'slide1'
   );
   const [email, setEmail] = useState(initialProfile?.email || '');
-  const [emailError, setEmailError] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
   const [username, setUsername] = useState(initialProfile?.username || '');
   const [avatar, setAvatar] = useState<string>(initialProfile?.avatar || '🎓');
   const [studentType, setStudentType] = useState<'Regular' | 'Dummy'>(
@@ -141,75 +121,10 @@ export default function AuthOnboarding({
   );
   const [showAllStreamSubjects, setShowAllStreamSubjects] = useState(false);
 
-  const googleBtnRef = useRef<HTMLDivElement | null>(null);
-  const googleClientId = (import.meta as unknown as { env?: Record<string, string> })
-    .env?.VITE_GOOGLE_CLIENT_ID;
-
   const savedProfilesList = useMemo(
     () => Object.values(existingProfiles),
     [existingProfiles]
   );
-
-  // Load real Google Identity Services if VITE_GOOGLE_CLIENT_ID is configured
-  useEffect(() => {
-    if ((step !== 'google' && step !== 'returning') || !googleClientId) return;
-
-    const initGsi = () => {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: (resp) => {
-          const payload = decodeJwtPayload(resp.credential);
-          if (!payload.email) return;
-          const clean = payload.email.toLowerCase();
-          if (step === 'returning' && existingProfiles[clean]) {
-            onComplete(existingProfiles[clean]);
-            return;
-          }
-          onComplete({
-            email: clean,
-            username: username.trim().replace(/^@/, '') || clean.split('@')[0],
-            avatar: avatar || payload.picture || '🎓',
-            studentType,
-            classLevel,
-            stream: classLevel === '12' ? stream : undefined,
-            subjectCount,
-            subjectIds: selectedSubjectIds,
-          });
-        },
-      });
-      googleBtnRef.current.innerHTML = '';
-      window.google.accounts.id.renderButton(googleBtnRef.current, {
-        theme: 'outline',
-        size: 'large',
-        width: '100%',
-      });
-    };
-
-    if (window.google?.accounts?.id) {
-      initGsi();
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = initGsi;
-    document.body.appendChild(script);
-  }, [
-    step,
-    googleClientId,
-    existingProfiles,
-    onComplete,
-    username,
-    avatar,
-    studentType,
-    classLevel,
-    stream,
-    subjectCount,
-    selectedSubjectIds,
-  ]);
 
   const getDefaults = (cls: BoardClass, st: Exclude<Stream, 'Core'>, count: number) => {
     const list = cls === '12' ? STREAM_DEFAULTS[st] : CLASS10_DEFAULTS;
@@ -288,6 +203,7 @@ export default function AuthOnboarding({
     if (selectedSubjectIds.length !== subjectCount) return;
     if (initialProfile) {
       onComplete({
+        uid: initialProfile.uid,
         email: initialProfile.email,
         username: username.trim().replace(/^@/, ''),
         avatar,
@@ -302,13 +218,71 @@ export default function AuthOnboarding({
     setStep('google');
   };
 
-  const handleGoogleSubmit = (chosenEmail: string) => {
+  const handleFirebaseGoogleSignIn = async () => {
+    setAuthError('');
+    setIsLoading(true);
+    try {
+      const user = await signInWithGooglePopup();
+      if (!user || !user.email) {
+        setAuthError('Google sign-in did not return an email.');
+        setIsLoading(false);
+        return;
+      }
+
+      const cleanEmail = user.email.toLowerCase();
+      const cloudData = await loadUserCloudData(user.uid);
+
+      if (step === 'returning' && cloudData?.profile) {
+        onComplete(
+          { ...(cloudData.profile as unknown as UserProfile), uid: user.uid },
+          cloudData.checkedIds
+        );
+        return;
+      }
+
+      if (step === 'returning' && !cloudData?.profile) {
+        setEmail(cleanEmail);
+        if (user.displayName && !username) {
+          setUsername(user.displayName.toLowerCase().replace(/\s+/g, '_'));
+        }
+        setStep('slide1');
+        setIsLoading(false);
+        return;
+      }
+
+      const newProfile: UserProfile = {
+        uid: user.uid,
+        email: cleanEmail,
+        username: username.trim().replace(/^@/, ''),
+        avatar: avatar || user.photoURL || '🎓',
+        studentType,
+        classLevel,
+        stream: classLevel === '12' ? stream : undefined,
+        subjectCount,
+        subjectIds: selectedSubjectIds,
+      };
+
+      await saveUserCloudData(user.uid, {
+        profile: newProfile as unknown as Record<string, unknown>,
+      });
+
+      onComplete(newProfile, cloudData?.checkedIds);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Google sign-in failed. Try again.';
+      setAuthError(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleLocalGoogleSubmit = (chosenEmail: string) => {
     const clean = chosenEmail.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-      setEmailError('Enter a valid Google email');
+      setAuthError('Enter a valid Google email');
       return;
     }
-    setEmailError('');
+    setAuthError('');
 
     if (step === 'returning') {
       const existing = existingProfiles[clean];
@@ -354,7 +328,7 @@ export default function AuthOnboarding({
           )}
         </div>
 
-        {/* SLIDE 1: AVATAR, USERNAME, CLASS, SCHOOLING, STREAM, SUBJECT COUNT */}
+        {/* SLIDE 1 */}
         {step === 'slide1' && (
           <form onSubmit={handleSlide1Next} className="space-y-4">
             <div className="space-y-1.5">
@@ -531,7 +505,7 @@ export default function AuthOnboarding({
           </form>
         )}
 
-        {/* SLIDE 2: SELECT SUBJECTS */}
+        {/* SLIDE 2 */}
         {step === 'slide2' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -612,7 +586,7 @@ export default function AuthOnboarding({
           </div>
         )}
 
-        {/* SLIDE 3 (OR RETURNING): GOOGLE LOGIN */}
+        {/* SLIDE 3 (OR RETURNING): GOOGLE AUTH */}
         {(step === 'google' || step === 'returning') && (
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
@@ -631,8 +605,23 @@ export default function AuthOnboarding({
               </div>
             </div>
 
-            {googleClientId ? (
-              <div ref={googleBtnRef} className="w-full flex justify-center py-2" />
+            {isFirebaseConfigured ? (
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={handleFirebaseGoogleSignIn}
+                  className="w-full flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-sm font-semibold text-slate-800 transition-colors shadow-sm"
+                >
+                  <GoogleLogo />
+                  <span>
+                    {isLoading ? 'Signing in...' : 'Continue with Google'}
+                  </span>
+                </button>
+                {authError && (
+                  <p className="text-xs font-medium text-rose-600">{authError}</p>
+                )}
+              </div>
             ) : (
               <>
                 {step === 'returning' && savedProfilesList.length > 0 && (
@@ -661,7 +650,7 @@ export default function AuthOnboarding({
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    handleGoogleSubmit(email);
+                    handleLocalGoogleSubmit(email);
                   }}
                   className="space-y-3"
                 >
@@ -672,14 +661,14 @@ export default function AuthOnboarding({
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
-                        setEmailError('');
+                        setAuthError('');
                       }}
                       placeholder="name@gmail.com"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
-                    {emailError && (
+                    {authError && (
                       <p className="text-xs font-medium text-rose-600">
-                        {emailError}
+                        {authError}
                       </p>
                     )}
                   </div>

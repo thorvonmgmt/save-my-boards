@@ -22,6 +22,14 @@ import LandingPage from './components/LandingPage';
 import PapersView from './components/PapersView';
 import SyllabusView from './components/SyllabusView';
 import { SUBJECTS } from './data/boards';
+import {
+  isFirebaseConfigured,
+  loadUserCloudData,
+  saveUserCloudData,
+  signOutGoogle,
+  submitProjectRequestCloud,
+  subscribeAuth,
+} from './lib/firebase';
 import { SubjectData } from './types/board';
 
 const CHECKED_KEY = 'save_my_boards_checked_v1';
@@ -200,6 +208,33 @@ export default function App() {
     }
   }, [themeId]);
 
+  // Sync Firebase Google Auth session across devices
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    const unsub = subscribeAuth(async (user) => {
+      if (!user || !user.email) return;
+      const cloud = await loadUserCloudData(user.uid);
+      if (cloud?.profile) {
+        const prof = {
+          ...(cloud.profile as unknown as UserProfile),
+          uid: user.uid,
+        };
+        setProfiles((prev) => ({ ...prev, [prof.email]: prof }));
+        setActiveEmail(prof.email);
+        if (cloud.checkedIds) {
+          setCheckedIds((prev) => {
+            const merged = { ...prev };
+            for (const [k, v] of Object.entries(cloud.checkedIds || {})) {
+              merged[`${prof.email}:${k}`] = v;
+            }
+            return merged;
+          });
+        }
+      }
+    });
+    return unsub;
+  }, []);
+
   const userSubjects = useMemo(() => {
     if (!currentProfile) return [];
     return SUBJECTS.filter(
@@ -221,11 +256,28 @@ export default function App() {
     return userSubjects.find((s) => s.id === selectedSubjectId) || userSubjects[0];
   }, [userSubjects, selectedSubjectId]);
 
-  const handleLoginComplete = (profile: UserProfile) => {
+  const handleLoginComplete = (
+    profile: UserProfile,
+    cloudCheckedIds?: Record<string, boolean>
+  ) => {
     setProfiles((prev) => ({
       ...prev,
       [profile.email]: profile,
     }));
+    if (cloudCheckedIds) {
+      setCheckedIds((prev) => {
+        const merged = { ...prev };
+        for (const [k, v] of Object.entries(cloudCheckedIds)) {
+          merged[`${profile.email}:${k}`] = v;
+        }
+        return merged;
+      });
+    }
+    if (profile.uid && isFirebaseConfigured) {
+      void saveUserCloudData(profile.uid, {
+        profile: profile as unknown as Record<string, unknown>,
+      }).catch(() => {});
+    }
     setActiveEmail(profile.email);
     setSelectedSubjectId(profile.subjectIds[0] || '');
     setIsEditingProfile(false);
@@ -235,6 +287,7 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    void signOutGoogle().catch(() => {});
     setActiveEmail(null);
     setIsEditingProfile(false);
     setShowAuth(false);
@@ -244,10 +297,25 @@ export default function App() {
 
   const toggleCheck = (id: string) => {
     const key = currentProfile ? `${currentProfile.email}:${id}` : id;
-    setCheckedIds((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
+    setCheckedIds((prev) => {
+      const next = {
+        ...prev,
+        [key]: !prev[key],
+      };
+      if (currentProfile?.uid && isFirebaseConfigured) {
+        const prefix = `${currentProfile.email}:`;
+        const userChecked: Record<string, boolean> = {};
+        for (const [k, v] of Object.entries(next)) {
+          if (k.startsWith(prefix)) {
+            userChecked[k.slice(prefix.length)] = v;
+          }
+        }
+        void saveUserCloudData(currentProfile.uid, {
+          checkedIds: userChecked,
+        }).catch(() => {});
+      }
+      return next;
+    });
   };
 
   const isChecked = (id: string) => {
@@ -865,6 +933,13 @@ export default function App() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!projectTopic.trim() || !projectContactInfo.trim()) return;
+                  void submitProjectRequestCloud({
+                    subject: projectSubject,
+                    topic: projectTopic.trim(),
+                    contact: projectContactInfo.trim(),
+                    username: currentProfile.username,
+                    email: currentProfile.email,
+                  }).catch(() => {});
                   setProjectSent(true);
                 }}
                 className="space-y-3.5"
