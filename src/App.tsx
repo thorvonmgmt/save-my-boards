@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   FileText,
   Flame,
+  Home as HomeIcon,
   Layers,
   LogOut,
   MessageSquare,
@@ -23,6 +24,7 @@ import BrandLogo from './components/BrandLogo';
 import CalendarView from './components/CalendarView';
 import CommunityApplyPage from './components/CommunityApplyPage';
 import FeedbackPrompt from './components/FeedbackPrompt';
+import HomeView from './components/HomeView';
 import LandingPage from './components/LandingPage';
 import PapersView from './components/PapersView';
 import ShareCardModal from './components/ShareCardModal';
@@ -45,6 +47,7 @@ const ACTIVE_EMAIL_KEY = 'save_my_boards_active_email_v1';
 const STREAK_KEY = 'save_my_boards_streak_v1';
 
 type ActiveTab =
+  | 'home'
   | 'subjects'
   | 'practicals'
   | 'calendar'
@@ -102,6 +105,7 @@ export default function App() {
 
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [guestProfile, setGuestProfile] = useState<UserProfile | null>(null);
   const [showCommunityPage, setShowCommunityPage] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [isOAuthLoading, setIsOAuthLoading] = useState(() => {
@@ -143,9 +147,11 @@ export default function App() {
   const [projectContactInfo, setProjectContactInfo] = useState('');
   const [projectSent, setProjectSent] = useState(false);
 
-  const currentProfile = activeEmail ? profiles[activeEmail] || null : null;
+  const currentProfile =
+    (activeEmail ? profiles[activeEmail] || null : null) || guestProfile;
+  const isGuest = !activeEmail && Boolean(guestProfile);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('subjects');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [practicalScope, setPracticalScope] = useState<'mine' | 'all'>('mine');
 
@@ -361,22 +367,45 @@ export default function App() {
       }).catch(() => {});
     }
     setActiveEmail(profile.email);
+    setGuestProfile(null);
     setSelectedSubjectId(profile.subjectIds[0] || '');
     setIsEditingProfile(false);
     setShowAuth(false);
     setOauthUser(null);
     setShowCommunityPage(false);
-    setActiveTab('subjects');
+    setActiveTab('home');
+  };
+
+  const handleExploreGuest = (cls?: BoardClass) => {
+    const targetCls = cls || presetClass || '12';
+    const defaultIds =
+      targetCls === '10'
+        ? ['c10-maths', 'c10-english', 'c10-science', 'c10-sst', 'c10-hindi']
+        : ['c12-english', 'c12-physics', 'c12-chemistry', 'c12-maths', 'c12-cs'];
+    setGuestProfile({
+      email: 'guest@savemyboards.local',
+      username: 'student',
+      avatar: '🎓',
+      studentType: 'Regular',
+      classLevel: targetCls,
+      stream: targetCls === '12' ? 'Science' : undefined,
+      subjectCount: 5,
+      subjectIds: defaultIds,
+    });
+    setSelectedSubjectId(defaultIds[0]);
+    setShowAuth(false);
+    setActiveTab('home');
   };
 
   const handleSignOut = () => {
     void signOutSupabase().catch(() => {});
     setActiveEmail(null);
+    setGuestProfile(null);
     setIsEditingProfile(false);
     setShowAuth(false);
     setOauthUser(null);
     setShowCommunityPage(false);
-    setActiveTab('subjects');
+    setActiveTab('home');
   };
 
   const toggleCheck = (id: string) => {
@@ -448,6 +477,7 @@ export default function App() {
           if (cls) setPresetClass(cls);
           setShowAuth(true);
         }}
+        onExploreGuest={(cls) => handleExploreGuest(cls)}
         onOpenCommunity={() => setShowCommunityPage(true)}
         onQuickLogin={(prof) => handleLoginComplete(prof)}
         savedProfiles={Object.values(profiles)}
@@ -534,6 +564,7 @@ export default function App() {
   const practicalsList = practicalScope === 'mine' ? userSubjects : allClassSubjects;
 
   const NAV_ITEMS = [
+    { id: 'home', label: 'Home', icon: HomeIcon },
     { id: 'subjects', label: 'Subjects', icon: Layers },
     { id: 'practicals', label: 'Practicals', icon: FileText },
     { id: 'calendar', label: 'Calendar', icon: CalendarIcon },
@@ -570,7 +601,13 @@ export default function App() {
       {/* Header */}
       <header className="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
-          <BrandLogo accentClass={theme.primaryText} size="sm" />
+          <button
+            type="button"
+            onClick={() => setActiveTab('home')}
+            className="text-left"
+          >
+            <BrandLogo accentClass={theme.primaryText} size="sm" />
+          </button>
 
           {/* Desktop Tabs */}
           <nav className="hidden lg:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
@@ -650,6 +687,24 @@ export default function App() {
       </header>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-7 pb-24 lg:pb-10 space-y-5">
+        {/* TAB 0: PERSONALIZED MASCOT HOME */}
+        {activeTab === 'home' && (
+          <HomeView
+            username={currentProfile.username}
+            isGuest={isGuest}
+            classLevel={currentProfile.classLevel}
+            daysToFirstExam={firstExamDays}
+            doneChapters={totalChaptersDoneAll}
+            totalChapters={totalChaptersAll}
+            streak={streakState.streak}
+            onNavigate={(tab) => setActiveTab(tab)}
+            onSignIn={() => {
+              setGuestProfile(null);
+              setShowAuth(true);
+            }}
+          />
+        )}
+
         {/* TAB 1: SUBJECTS */}
         {activeTab === 'subjects' && (
           <div className="space-y-5">
@@ -1096,7 +1151,7 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 py-1.5 grid grid-cols-6 gap-0.5">
+      <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 py-1.5 grid grid-cols-7 gap-0.5">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
           return (
