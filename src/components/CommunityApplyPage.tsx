@@ -25,15 +25,15 @@ const ADMIN_EMAIL = 'savemyboards@gmail.com';
 const WHATSAPP_GROUPS = {
   class10: {
     label: 'Class 10 Boards WhatsApp Group',
-    url: 'https://chat.whatsapp.com/SaveMyBoardsClass10',
+    url: 'https://chat.whatsapp.com/Fttnxrn9Y6dIJafHB1rXcQ',
   },
   class12Science: {
     label: 'Class 12 Science (PCM/PCB) WhatsApp Group',
-    url: 'https://chat.whatsapp.com/SaveMyBoardsClass12Science',
+    url: 'https://chat.whatsapp.com/Fttnxrn9Y6dIJafHB1rXcQ',
   },
   class12CommerceHumanities: {
     label: 'Class 12 Commerce & Humanities WhatsApp Group',
-    url: 'https://chat.whatsapp.com/SaveMyBoardsClass12CommerceArts',
+    url: 'https://chat.whatsapp.com/Fttnxrn9Y6dIJafHB1rXcQ',
   },
 };
 
