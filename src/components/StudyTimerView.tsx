@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { SubjectData } from '../types/board';
+import { MiniBoardBuddy } from './BoardMascot';
 
 export interface StudySession {
   id: string;
@@ -23,6 +24,8 @@ export interface StudySession {
 interface StudyTimerViewProps {
   username: string;
   classLevel: '12' | '10';
+  daysToFirstExam: number;
+  streak: number;
   userSubjects: SubjectData[];
   userEmail: string;
 }
@@ -55,6 +58,8 @@ function formatReadableDuration(totalSec: number): string {
 export default function StudyTimerView({
   username,
   classLevel,
+  daysToFirstExam,
+  streak,
   userSubjects,
   userEmail,
 }: StudyTimerViewProps) {
@@ -151,7 +156,7 @@ export default function StudyTimerView({
     setRemainingSec(timerPresetMin * 60);
   };
 
-  // Render Strava-style Story Card PNG on canvas
+  // Render 9:16 Instagram Story Strava-style Card PNG on canvas
   useEffect(() => {
     if (!shareSession || !canvasRef.current) return;
     const canvas = canvasRef.current;
@@ -159,91 +164,130 @@ export default function StudyTimerView({
     if (!ctx) return;
 
     const w = 1080;
-    const h = 1350;
+    const h = 1920;
     canvas.width = w;
     canvas.height = h;
 
-    // Deep Cobalt Brand Background
+    // Deep Slate-Ink Background
     ctx.fillStyle = '#0F172A';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle Accent Panel
+    // Inner Card Frame
     ctx.fillStyle = '#1E293B';
     ctx.beginPath();
-    ctx.roundRect(64, 80, w - 128, h - 160, 48);
+    ctx.roundRect(64, 110, w - 128, h - 220, 56);
     ctx.fill();
 
-    // Prominent Save My Boards Logo
+    // Top Prominent Save My Boards Logo
     ctx.fillStyle = '#2563EB';
     ctx.beginPath();
-    ctx.roundRect(128, 150, 88, 88, 24);
+    ctx.roundRect(128, 190, 96, 96, 26);
     ctx.fill();
 
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.roundRect(152, 169, 40, 50, 6);
+    ctx.roundRect(154, 211, 44, 54, 7);
     ctx.fill();
 
     ctx.strokeStyle = '#2563EB';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 6.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(161, 196);
-    ctx.lineTo(169, 205);
-    ctx.lineTo(184, 187);
+    ctx.moveTo(164, 240);
+    ctx.lineTo(173, 250);
+    ctx.lineTo(190, 230);
     ctx.stroke();
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 46px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Save My Boards', 240, 210);
+    ctx.font = 'bold 48px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Save My Boards', 252, 252);
 
     // Activity Tag Pill
     ctx.fillStyle = '#2563EB';
     ctx.beginPath();
-    ctx.roundRect(128, 310, 420, 62, 31);
+    ctx.roundRect(128, 370, 460, 68, 34);
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 28px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(shareSession.activity.toUpperCase(), 164, 351);
-
-    // Subject Title
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '600 34px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`Class ${classLevel} · ${shareSession.date}`, 128, 460);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 84px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(shareSession.subject, 128, 565);
-
-    // Strava-style Big Duration Stat
-    ctx.fillStyle = '#60A5FA';
     ctx.font = 'bold 30px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('STUDY TIME', 128, 700);
+    ctx.fillText(shareSession.activity.toUpperCase(), 168, 415);
+
+    // Date & Subject
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '600 36px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`Class ${classLevel}  ·  ${shareSession.date}`, 128, 535);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 132px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(formatReadableDuration(shareSession.durationSec), 124, 840);
+    ctx.font = '800 92px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(shareSession.subject, 128, 645);
+
+    // Strava Hero Stat: STUDY TIME
+    ctx.fillStyle = '#60A5FA';
+    ctx.font = 'bold 32px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('STUDY TIME', 128, 800);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 154px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(formatReadableDuration(shareSession.durationSec), 122, 955);
+
+    // Insightful 3-Metric Strava Grid
+    const metrics = [
+      { label: 'BOARDS IN', val: `${daysToFirstExam}d` },
+      { label: 'STREAK', val: `${streak}d` },
+      { label: 'SESSIONS', val: `${sessions.length}` },
+    ];
+    metrics.forEach((m, idx) => {
+      const boxW = 260;
+      const x = 128 + idx * (boxW + 22);
+      const y = 1055;
+      ctx.fillStyle = '#0F172A';
+      ctx.beginPath();
+      ctx.roundRect(x, y, boxW, 175, 28);
+      ctx.fill();
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = 'bold 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(m.label, x + 28, y + 58);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 62px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(m.val, x + 28, y + 135);
+    });
+
+    // Strava-style Focus Pace Waveform Bars
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = 'bold 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('FOCUS PACE', 128, 1325);
+
+    const barHeights = [42, 68, 54, 92, 110, 84, 120, 96, 108, 76, 115, 98];
+    barHeights.forEach((bh, i) => {
+      const bx = 128 + i * 70;
+      const by = 1485 - bh;
+      ctx.fillStyle = i % 2 === 0 ? '#2563EB' : '#60A5FA';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, 44, bh, 12);
+      ctx.fill();
+    });
 
     // Divider
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(128, 950);
-    ctx.lineTo(w - 128, 950);
+    ctx.moveTo(128, 1555);
+    ctx.lineTo(w - 128, 1555);
     ctx.stroke();
 
     // Footer Username & URL
-    ctx.fillStyle = '#E2E8F0';
-    ctx.font = 'bold 36px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`@${username}`, 128, 1040);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 40px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`@${username}`, 128, 1645);
 
     ctx.fillStyle = '#60A5FA';
-    ctx.font = 'bold 32px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('savemyboards.vercel.app', 128, 1140);
+    ctx.font = 'bold 34px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('savemyboards.vercel.app', 128, 1720);
 
     setStoryDataUrl(canvas.toDataURL('image/png'));
-  }, [shareSession, username, classLevel]);
+  }, [shareSession, username, classLevel, daysToFirstExam, streak, sessions.length]);
 
   const currentDisplay =
     mode === 'stopwatch'
@@ -259,6 +303,15 @@ export default function StudyTimerView({
     <div className="max-w-3xl mx-auto space-y-5">
       {/* Main Timer / Stopwatch Card */}
       <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-sm space-y-6">
+        <div className="flex items-center gap-3 pb-2 border-b border-slate-100">
+          <MiniBoardBuddy className="w-10 h-10" />
+          <div className="text-xs sm:text-sm font-semibold text-slate-700">
+            {isRunning
+              ? `Board Buddy is timing your ${subject} ${activity.toLowerCase()}...`
+              : 'Pick a subject and start your session to create an Instagram Story card.'}
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70">
             <button

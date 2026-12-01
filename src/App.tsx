@@ -5,9 +5,11 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  FileSpreadsheet,
   FileText,
   Flame,
   Home as HomeIcon,
+  Layers,
   LogOut,
   MessageSquare,
   PieChart,
@@ -20,6 +22,7 @@ import AuthOnboarding, {
   PENDING_SETUP_KEY,
   UserProfile,
 } from './components/AuthOnboarding';
+import { MiniBoardBuddy } from './components/BoardMascot';
 import BrandLogo from './components/BrandLogo';
 import CalendarView from './components/CalendarView';
 import CommunityApplyPage from './components/CommunityApplyPage';
@@ -48,7 +51,7 @@ const ACTIVE_EMAIL_KEY = 'save_my_boards_active_email_v1';
 const STREAK_KEY = 'save_my_boards_streak_v1';
 
 type ActiveTab = 'home' | 'resources' | 'tools' | 'community';
-type ResourcesSubTab = 'subjects' | 'practicals' | 'syllabus' | 'papers';
+type ResourcesSubTab = 'hub' | 'subjects' | 'practicals' | 'syllabus' | 'papers';
 type ToolsSubTab = 'calendar' | 'timer';
 
 const BLUE_THEME = {
@@ -149,7 +152,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [resourcesSubTab, setResourcesSubTab] =
-    useState<ResourcesSubTab>('subjects');
+    useState<ResourcesSubTab>('hub');
   const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('calendar');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [practicalScope, setPracticalScope] = useState<'mine' | 'all'>('mine');
@@ -634,7 +637,10 @@ export default function App() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => {
+                    if (id === 'resources') setResourcesSubTab('hub');
+                    setActiveTab(id);
+                  }}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     active
                       ? `${theme.primaryBg} text-white shadow-sm`
@@ -722,46 +728,134 @@ export default function App() {
           />
         )}
 
-        {/* TAB 2: RESOURCES (Subjects, Practicals, Syllabus, Papers) */}
+        {/* TAB 2: RESOURCES (4-Cube Launcher + Subjects, Practicals, Syllabus, Papers) */}
         {activeTab === 'resources' && (
           <div className="space-y-5">
-            <div className="no-print flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-              {(
-                [
-                  { id: 'subjects', label: 'Subjects' },
-                  { id: 'practicals', label: 'Practicals' },
-                  { id: 'syllabus', label: 'Syllabus' },
-                  { id: 'papers', label: 'Papers' },
-                ] as const
-              ).map(({ id, label }) => {
-                const active = resourcesSubTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setResourcesSubTab(id)}
-                    className={`flex-1 min-w-[80px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                      active
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+            {resourcesSubTab === 'hub' ? (
+              <div className="space-y-6">
+                <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex items-center gap-4">
+                  <MiniBoardBuddy className="w-12 h-12" />
+                  <div>
+                    <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                      Your Resources
+                    </h1>
+                    <p className="text-xs sm:text-sm font-medium text-slate-500">
+                      Pick a card to open subjects, practicals, syllabus, or CBSE papers.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 sm:gap-5 max-w-3xl mx-auto">
+                  {[
+                    {
+                      id: 'subjects' as const,
+                      title: 'Subjects',
+                      stat: `${userSubjects.length} subjects`,
+                      icon: Layers,
+                      bg: 'bg-blue-600 text-white border-blue-600',
+                      iconBg: 'bg-white/20 text-white',
+                      shape: 'rounded-[36px] rounded-tr-[14px]',
+                    },
+                    {
+                      id: 'practicals' as const,
+                      title: 'Practicals',
+                      stat: 'Files & marks',
+                      icon: FileText,
+                      bg: 'bg-white text-slate-900 border-slate-200',
+                      iconBg: 'bg-blue-50 text-blue-600',
+                      shape: 'rounded-[36px] rounded-tl-[14px]',
+                    },
+                    {
+                      id: 'syllabus' as const,
+                      title: 'Syllabus',
+                      stat: `${totalChaptersDoneAll}/${totalChaptersAll} done`,
+                      icon: BookOpen,
+                      bg: 'bg-white text-slate-900 border-slate-200',
+                      iconBg: 'bg-emerald-50 text-emerald-600',
+                      shape: 'rounded-[36px] rounded-br-[14px]',
+                    },
+                    {
+                      id: 'papers' as const,
+                      title: 'Papers',
+                      stat: 'SQP & Past PYQs',
+                      icon: FileSpreadsheet,
+                      bg: 'bg-slate-900 text-white border-slate-900',
+                      iconBg: 'bg-white/15 text-white',
+                      shape: 'rounded-[36px] rounded-bl-[14px]',
+                    },
+                  ].map(({ id, title, stat, icon: Icon, bg, iconBg, shape }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setResourcesSubTab(id)}
+                      className={`aspect-square sm:aspect-[4/3] ${shape} border p-5 sm:p-7 flex flex-col justify-between text-left shadow-sm hover:-translate-y-1 transition-all duration-200 ${bg}`}
+                    >
+                      <div
+                        className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center ${iconBg}`}
+                      >
+                        <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
+                      </div>
+                      <div>
+                        <div className="font-display text-xl sm:text-2xl font-extrabold tracking-tight">
+                          {title}
+                        </div>
+                        <div className="text-xs font-semibold opacity-75 mt-0.5">
+                          {stat}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="no-print flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setResourcesSubTab('hub')}
+                  className="shrink-0 py-2 px-3 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                >
+                  ← All
+                </button>
+                {(
+                  [
+                    { id: 'subjects', label: 'Subjects' },
+                    { id: 'practicals', label: 'Practicals' },
+                    { id: 'syllabus', label: 'Syllabus' },
+                    { id: 'papers', label: 'Papers' },
+                  ] as const
+                ).map(({ id, label }) => {
+                  const active = resourcesSubTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setResourcesSubTab(id)}
+                      className={`flex-1 min-w-[76px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                        active
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {resourcesSubTab === 'subjects' && (
           <div className="space-y-5">
-            {/* Calm Encouraging Banner */}
-            <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs sm:text-sm font-semibold text-slate-700">
-                {streakState.todayCount > 0
-                  ? `${streakState.todayCount} item${
-                      streakState.todayCount === 1 ? '' : 's'
-                    } done today, nice.`
-                  : 'One calm step at a time. Pick a chapter when ready.'}
+            {/* Calm Encouraging Banner with Board Buddy */}
+            <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <MiniBoardBuddy className="w-9 h-9" />
+                <span className="text-xs sm:text-sm font-semibold text-slate-700">
+                  {streakState.todayCount > 0
+                    ? `${streakState.todayCount} item${
+                        streakState.todayCount === 1 ? '' : 's'
+                      } done today, nice.`
+                    : 'One calm step at a time. Pick a chapter when ready.'}
+                </span>
               </div>
               <div className="flex items-center gap-3 text-xs font-bold">
                 <span className="text-slate-600">
@@ -1214,6 +1308,8 @@ export default function App() {
               <StudyTimerView
                 username={currentProfile.username}
                 classLevel={currentProfile.classLevel}
+                daysToFirstExam={firstExamDays}
+                streak={streakState.streak}
                 userSubjects={userSubjects}
                 userEmail={currentProfile.email}
               />
@@ -1242,7 +1338,10 @@ export default function App() {
             <button
               key={id}
               type="button"
-              onClick={() => setActiveTab(id)}
+              onClick={() => {
+                if (id === 'resources') setResourcesSubTab('hub');
+                setActiveTab(id);
+              }}
               className={`flex flex-col items-center justify-center py-2 rounded-xl text-[10px] font-semibold transition-colors ${
                 active ? `${theme.primaryText}` : 'text-slate-500'
               }`}

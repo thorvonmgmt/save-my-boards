@@ -55,6 +55,38 @@ export function BoardMascot() {
   );
 }
 
+export function MiniBoardBuddy({ className = 'w-10 h-10' }: { className?: string }) {
+  return (
+    <svg
+      className={`${className} shrink-0 select-none animate-float-slow`}
+      viewBox="0 0 120 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M24 52C24 28 40 16 60 16C80 16 96 28 96 52V92C96 96 91 98 87 95L80 89C77 86 73 86 70 89L64 95C61 98 59 98 56 95L50 89C47 86 43 86 40 89L33 95C29 98 24 96 24 92V52Z"
+        fill="#FFFFFF"
+        stroke="#0F172A"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
+      <ellipse cx="45" cy="54" rx="7.5" ry="9" fill="#0F172A" />
+      <ellipse cx="75" cy="54" rx="7.5" ry="9" fill="#0F172A" />
+      <circle cx="42.5" cy="50.5" r="2.8" fill="#FFFFFF" />
+      <circle cx="72.5" cy="50.5" r="2.8" fill="#FFFFFF" />
+      <ellipse cx="35" cy="64" rx="4.5" ry="2.6" fill="#FDA4AF" />
+      <ellipse cx="85" cy="64" rx="4.5" ry="2.6" fill="#FDA4AF" />
+      <path
+        d="M55 64C57 67 63 67 65 64"
+        stroke="#0F172A"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function HorizonScenery() {
   return (
     <>
