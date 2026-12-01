@@ -8,6 +8,7 @@ import BrandLogo from './BrandLogo';
 export interface UserProfile {
   uid?: string;
   email: string;
+  phone?: string;
   username: string;
   avatar?: string;
   studentType: 'Regular' | 'Dummy';

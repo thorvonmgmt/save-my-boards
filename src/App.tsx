@@ -7,17 +7,17 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   FileText,
-  Flame,
   Home as HomeIcon,
   Layers,
-  LogOut,
   MessageSquare,
   PieChart,
   Share2,
+  User,
   Users,
   Wrench,
   X,
 } from 'lucide-react';
+import AccountView from './components/AccountView';
 import AuthOnboarding, {
   PENDING_SETUP_KEY,
   UserProfile,
@@ -50,7 +50,7 @@ const PROFILES_KEY = 'save_my_boards_profiles_v1';
 const ACTIVE_EMAIL_KEY = 'save_my_boards_active_email_v1';
 const STREAK_KEY = 'save_my_boards_streak_v1';
 
-type ActiveTab = 'home' | 'resources' | 'tools' | 'community';
+type ActiveTab = 'home' | 'resources' | 'tools' | 'community' | 'account';
 type ResourcesSubTab = 'hub' | 'subjects' | 'practicals' | 'syllabus' | 'papers';
 type ToolsSubTab = 'calendar' | 'timer';
 
@@ -570,6 +570,7 @@ export default function App() {
     { id: 'resources', label: 'Resources', icon: BookOpen },
     { id: 'tools', label: 'Tools', icon: Wrench },
     { id: 'community', label: 'Community', icon: Users },
+    { id: 'account', label: 'Account', icon: User },
   ] as const;
 
   const navigateFromHome = (
@@ -654,56 +655,16 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Controls: Streak + Share + Profile + Sign Out */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span
-              title="Daily Study Streak"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold"
-            >
-              <Flame className="w-3.5 h-3.5 text-amber-600" />
-              <span>{streakState.streak}d</span>
-            </span>
-
+          {/* Right Controls: ONLY Share button */}
+          <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={() => setShowShareModal(true)}
               title="Share Progress Card"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
             >
               <Share2 className="w-3.5 h-3.5 text-blue-600" />
-              <span className="hidden sm:inline">Share</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsEditingProfile(true)}
-              title="Edit Profile & Subjects"
-              className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200/70 text-slate-800 transition-colors"
-            >
-              <span className="w-6 h-6 rounded-full bg-white border border-slate-200 flex items-center justify-center overflow-hidden text-xs">
-                {currentProfile.avatar?.startsWith('data:') ? (
-                  <img
-                    src={currentProfile.avatar}
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  currentProfile.avatar || '🎓'
-                )}
-              </span>
-              <span className="text-xs font-semibold max-w-[85px] truncate">
-                @{currentProfile.username}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign out"
-              aria-label="Sign out"
-              className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
+              <span>Share</span>
             </button>
           </div>
         </div>
@@ -1328,10 +1289,39 @@ export default function App() {
             />
           </div>
         )}
+
+        {/* TAB 5: ACCOUNT */}
+        {activeTab === 'account' && (
+          <AccountView
+            profile={currentProfile}
+            isGuest={isGuest}
+            onSaveProfile={(updated) => {
+              if (isGuest) {
+                setGuestProfile(updated);
+              } else {
+                setProfiles((prev) => ({
+                  ...prev,
+                  [updated.email]: updated,
+                }));
+                setActiveEmail(updated.email);
+                if (updated.uid && isSupabaseConfigured) {
+                  void saveUserCloudData(updated.uid, {
+                    profile: updated as unknown as Record<string, unknown>,
+                  }).catch(() => {});
+                }
+              }
+            }}
+            onSignOut={handleSignOut}
+            onSignInGoogle={() => {
+              setGuestProfile(null);
+              setShowAuth(true);
+            }}
+          />
+        )}
       </main>
 
-      {/* Mobile Bottom Navigation Bar (4 Clean Tabs) */}
-      <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 grid grid-cols-4 gap-1">
+      {/* Mobile Bottom Navigation Bar (5 Clean Tabs) */}
+      <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 grid grid-cols-5 gap-1">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
           return (
