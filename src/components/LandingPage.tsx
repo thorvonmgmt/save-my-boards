@@ -226,9 +226,9 @@ export default function LandingPage({
             </div>
 
             <h1 className="font-display text-5xl sm:text-[64px] font-extrabold tracking-[-0.03em] text-slate-900 leading-[1.02]">
-              Small steps.
+              Boards,
               <br />
-              <span className="text-blue-600">Big boards.</span>
+              <span className="text-blue-600">without the chaos.</span>
             </h1>
 
             <p className="text-sm sm:text-[15px] text-slate-500 max-w-md mx-auto leading-relaxed font-medium">
