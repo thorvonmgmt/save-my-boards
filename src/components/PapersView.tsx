@@ -29,6 +29,38 @@ interface PapersViewProps {
 
 const PAST_YEARS = ['2026', '2025', '2024', '2023'];
 
+const OFFICIAL_SQP_URLS: Record<string, string> = {
+  'c12-physics': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Physics-SQP.pdf',
+  'c12-chemistry': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Chemistry-SQP.pdf',
+  'c12-maths': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Maths-SQP.pdf',
+  'c12-biology': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Biology-SQP.pdf',
+  'c12-cs': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/ComputerScience-SQP.pdf',
+  'c12-english': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/EnglishCore-SQP.pdf',
+  'c12-accountancy': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Accountancy-SQP.pdf',
+  'c12-economics': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Economics-SQP.pdf',
+  'c12-bst': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/BusinessStudies-SQP.pdf',
+  'c12-pe': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/PhysicalEducation-SQP.pdf',
+  'c12-history': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/History-SQP.pdf',
+  'c12-polsci': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/PolSci-SQP.pdf',
+  'c12-ip': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/InformaticsPractices-SQP.pdf',
+  'c12-applied-maths': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Applied-Maths-SQP.pdf',
+  'c12-geography': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Geography-SQP.pdf',
+  'c12-psychology': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Psychology-SQP.pdf',
+  'c12-sociology': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Sociology-SQP.pdf',
+  'c12-hindi': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/HindiCore-SQP.pdf',
+  'c12-entrepreneurship': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Entrepreneurship-SQP.pdf',
+  'c12-finearts': 'https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/Painting-SQP.pdf',
+  'c10-maths': 'https://cbseacademic.nic.in/web_material/SQP/ClassX_2026_27/MathsStandard-SQP.pdf',
+  'c10-science': 'https://cbseacademic.nic.in/web_material/SQP/ClassX_2026_27/Science-SQP.pdf',
+  'c10-english': 'https://cbseacademic.nic.in/web_material/SQP/ClassX_2026_27/EnglishL-SQP.pdf',
+  'c10-hindi': 'https://cbseacademic.nic.in/web_material/SQP/ClassX_2026_27/HindiCourseA-SQP.pdf',
+  'c10-sst': 'https://cbseacademic.nic.in/web_material/SQP/ClassX_2026_27/SocialScience-SQP.pdf',
+  'c10-it': 'https://cbseacademic.nic.in/web_material/Curriculum26/SQP_MS_X/402_Information_Tech_SQP.pdf',
+  'c10-ca': 'https://cbseacademic.nic.in/web_material/SQP/ClassX_2026_27/ComputerApplication-SQP.pdf',
+  'c10-ai': 'https://cbseacademic.nic.in/web_material/Curriculum26/SQP_MS_X/417_AI_SQP.pdf',
+  'c10-sanskrit': 'https://cbseacademic.nic.in/web_material/SQP/ClassX_2026_27/Sanskrit-SQP.pdf',
+};
+
 export default function PapersView({
   classLevel,
   userSubjects,
@@ -137,29 +169,22 @@ export default function PapersView({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadStrategyCardPng({
-                      kind: 'weightage',
-                      classLevel,
-                      subjects: [subj],
-                      checkedIds,
-                    })
-                  }
+                <a
+                  href={`/papers/${subj.id}.pdf`}
+                  download={`CBSE-Class${classLevel}-${subj.name.replace(/\s+/g, '-')}-SQP-2026-27.pdf`}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
-                  title={`Download ${subj.name} watermarked marks blueprint`}
+                  title={`Download official CBSE ${subj.name} 2026-27 Sample Paper PDF`}
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download</span>
-                </button>
+                </a>
 
                 <a
-                  href={sqpPortalUrl}
+                  href={OFFICIAL_SQP_URLS[subj.id] || sqpPortalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold ${theme.primaryText} transition-colors`}
-                  title="Open official CBSE Sample Paper portal"
+                  title={`Open official CBSE ${subj.name} PDF in new tab`}
                 >
                   <span>CBSE</span>
                   <ExternalLink className="w-3 h-3" />
@@ -203,23 +228,6 @@ export default function PapersView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadStrategyCardPng({
-                      kind: 'sprint',
-                      classLevel,
-                      subjects: [subj],
-                      checkedIds,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
-                  title={`Download ${subj.name} watermarked study sheet`}
-                >
-                  <Download className="w-3 h-3" />
-                  <span>Download</span>
-                </button>
-
                 {PAST_YEARS.map((yr) => (
                   <a
                     key={yr}
