@@ -116,35 +116,56 @@ export default function PapersView({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {visibleSubjects.map((subj) => (
-            <a
+            <div
               key={subj.id}
-              href={sqpPortalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition-all"
+              className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-white transition-all"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <span
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${theme.softBg} ${theme.softText}`}
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${theme.softBg} ${theme.softText}`}
                 >
                   <FileCheck2 className="w-4 h-4" />
                 </span>
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{subj.name}</div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    {subj.name}
+                  </div>
                   <div className="text-xs text-slate-500">
                     Code {subj.code} · {subj.theoryMarks} Marks
                   </div>
                 </div>
               </div>
 
-              <span
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${theme.primaryText}`}
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download SQP</span>
-                <ExternalLink className="w-3 h-3" />
-              </span>
-            </a>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadStrategyCardPng({
+                      kind: 'weightage',
+                      classLevel,
+                      subjects: [subj],
+                      checkedIds,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                  title={`Download ${subj.name} watermarked marks blueprint`}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download</span>
+                </button>
+
+                <a
+                  href={sqpPortalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold ${theme.primaryText} transition-colors`}
+                  title="Open official CBSE Sample Paper portal"
+                >
+                  <span>CBSE</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
           ))}
         </div>
       </div>
@@ -182,16 +203,32 @@ export default function PapersView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadStrategyCardPng({
+                      kind: 'sprint',
+                      classLevel,
+                      subjects: [subj],
+                      checkedIds,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                  title={`Download ${subj.name} watermarked study sheet`}
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Download</span>
+                </button>
+
                 {PAST_YEARS.map((yr) => (
                   <a
                     key={yr}
                     href={pyqPortalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border ${theme.softBorder} bg-white hover:bg-blue-50 text-xs font-semibold ${theme.softText} transition-colors`}
-                    title={`Download official CBSE ${yr} question paper`}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border ${theme.softBorder} bg-white hover:bg-blue-50 text-xs font-semibold ${theme.softText} transition-colors`}
+                    title={`Open official CBSE ${yr} archive`}
                   >
-                    <Download className="w-3 h-3" />
                     <span>{yr}</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
