@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Check, Download } from 'lucide-react';
+import { Check, Download, ImageDown } from 'lucide-react';
 import { BoardClass, SubjectData } from '../types/board';
+import { downloadStrategyCardPng } from '../utils/exportStrategyCard';
 import BrandLogo from './BrandLogo';
 
 interface SyllabusViewProps {
@@ -80,14 +81,31 @@ export default function SyllabusView({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={handleDownloadPdf}
-          className={`shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl ${theme.primaryBg} ${theme.primaryHover} text-white text-xs sm:text-sm font-semibold transition-colors shadow-sm`}
-        >
-          <Download className="w-4 h-4" />
-          <span>Download Syllabus PDF</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              downloadStrategyCardPng({
+                kind: 'weightage',
+                classLevel,
+                subjects: visibleSubjects,
+              })
+            }
+            className="shrink-0 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition-colors"
+          >
+            <ImageDown className="w-4 h-4 text-blue-600" />
+            <span>Marks Map PNG</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            className={`shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl ${theme.primaryBg} ${theme.primaryHover} text-white text-xs sm:text-sm font-semibold transition-colors shadow-sm`}
+          >
+            <Download className="w-4 h-4" />
+            <span>Download Syllabus PDF</span>
+          </button>
+        </div>
       </div>
 
       {/* Branded Printable Syllabus Sheets */}

@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Share2, X } from 'lucide-react';
+import { SubjectData } from '../types/board';
 import { drawBoardBuddyOnCanvas } from '../utils/drawBoardBuddy';
+import {
+  renderStrategyCardDataUrl,
+  StrategyCardKind,
+} from '../utils/exportStrategyCard';
+
+type ShareModalCardType = 'progress' | 'countdown' | StrategyCardKind;
 
 interface ShareCardModalProps {
   username: string;
@@ -9,6 +16,8 @@ interface ShareCardModalProps {
   doneChapters: number;
   totalChapters: number;
   streak: number;
+  subjects?: SubjectData[];
+  checkedIds?: Record<string, boolean>;
   onClose: () => void;
 }
 
@@ -19,16 +28,36 @@ export default function ShareCardModal({
   doneChapters,
   totalChapters,
   streak,
+  subjects = [],
+  checkedIds = {},
   onClose,
 }: ShareCardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [cardType, setCardType] = useState<'progress' | 'countdown'>('progress');
+  const [cardType, setCardType] = useState<ShareModalCardType>('progress');
   const [dataUrl, setDataUrl] = useState('');
 
   const pct =
     totalChapters > 0 ? Math.round((doneChapters / totalChapters) * 100) : 0;
 
   useEffect(() => {
+    if (
+      cardType === 'datesheet' ||
+      cardType === 'weightage' ||
+      cardType === 'practical' ||
+      cardType === 'sprint'
+    ) {
+      setDataUrl(
+        renderStrategyCardDataUrl({
+          kind: cardType,
+          classLevel,
+          subjects,
+          checkedIds,
+          username,
+        })
+      );
+      return;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -154,7 +183,7 @@ export default function ShareCardModal({
     drawBoardBuddyOnCanvas(ctx, 735, 1065, 1.65);
 
     setDataUrl(canvas.toDataURL('image/png'));
-  }, [cardType, username, classLevel, daysToFirstExam, doneChapters, totalChapters, streak, pct]);
+  }, [cardType, username, classLevel, daysToFirstExam, doneChapters, totalChapters, streak, pct, subjects, checkedIds]);
 
   const handleDownload = () => {
     if (!dataUrl) return;
@@ -179,29 +208,30 @@ export default function ShareCardModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1">
-          <button
-            type="button"
-            onClick={() => setCardType('progress')}
-            className={`py-2 rounded-lg text-xs font-bold transition-all ${
-              cardType === 'progress'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500'
-            }`}
-          >
-            Syllabus ({pct}%)
-          </button>
-          <button
-            type="button"
-            onClick={() => setCardType('countdown')}
-            className={`py-2 rounded-lg text-xs font-bold transition-all ${
-              cardType === 'countdown'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500'
-            }`}
-          >
-            Countdown ({daysToFirstExam}d)
-          </button>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+          {(
+            [
+              { id: 'progress', label: `Syllabus (${pct}%)` },
+              { id: 'countdown', label: `Countdown (${daysToFirstExam}d)` },
+              { id: 'datesheet', label: 'Date Sheet' },
+              { id: 'weightage', label: 'Marks Map' },
+              { id: 'practical', label: 'Practicals' },
+              { id: 'sprint', label: 'Sprint Plan' },
+            ] as const
+          ).map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setCardType(id)}
+              className={`py-2 px-1.5 rounded-lg text-[11px] font-bold transition-all ${
+                cardType === id
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         <canvas ref={canvasRef} className="hidden" />

@@ -151,6 +151,17 @@ export default function App() {
   const isGuest = !activeEmail && Boolean(guestProfile);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+
+  useEffect(() => {
+    const titles: Record<ActiveTab, string> = {
+      home: 'Save My Boards (SaveMyBoards) — CBSE Class 12 & Class 10 Board Prep',
+      resources: 'Class 12 & Class 10 Syllabus, Practicals & Papers | Save My Boards (SaveMyBoards)',
+      tools: 'Exam Calendar & Study Timer | Save My Boards (SaveMyBoards)',
+      community: 'Student Community | Save My Boards (SaveMyBoards)',
+      account: 'Account & Settings | Save My Boards (SaveMyBoards)',
+    };
+    document.title = titles[activeTab];
+  }, [activeTab]);
   const [resourcesSubTab, setResourcesSubTab] =
     useState<ResourcesSubTab>('hub');
   const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('calendar');
@@ -1216,6 +1227,7 @@ export default function App() {
                 <PapersView
                   classLevel={currentProfile.classLevel}
                   userSubjects={userSubjects}
+                  checkedIds={checkedIds}
                   username={currentProfile.username}
                   theme={theme}
                 />
@@ -1255,6 +1267,7 @@ export default function App() {
 
             {toolsSubTab === 'calendar' && (
               <CalendarView
+                classLevel={currentProfile.classLevel}
                 userSubjects={userSubjects}
                 onSelectSubject={(id) => {
                   setSelectedSubjectId(id);
@@ -1352,6 +1365,8 @@ export default function App() {
           doneChapters={totalChaptersDoneAll}
           totalChapters={totalChaptersAll}
           streak={streakState.streak}
+          subjects={userSubjects}
+          checkedIds={checkedIds}
           onClose={() => setShowShareModal(false)}
         />
       )}

@@ -1,0 +1,16 @@
+{
+  "name": "Save My Boards",
+  "short_name": "SaveMyBoards",
+  "description": "Free CBSE Class 12 and Class 10 board exam syllabus, practicals, sample papers, exam calendar, and study timer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

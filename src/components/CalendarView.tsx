@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { SubjectData } from '../types/board';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { BoardClass, SubjectData } from '../types/board';
+import { downloadStrategyCardPng } from '../utils/exportStrategyCard';
 
 interface CalendarViewProps {
+  classLevel?: BoardClass;
   userSubjects: SubjectData[];
   onSelectSubject: (subjectId: string) => void;
   theme: {
@@ -48,6 +50,7 @@ const SUBJECT_BADGE_COLORS = [
 ];
 
 export default function CalendarView({
+  classLevel = '12',
   userSubjects,
   onSelectSubject,
   theme,
@@ -120,8 +123,25 @@ export default function CalendarView({
             </button>
           </div>
 
-          {/* M | W | D Segmented Control */}
-          <div className="inline-flex rounded-xl bg-stone-200/70 p-1 border border-stone-200">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                downloadStrategyCardPng({
+                  kind: 'datesheet',
+                  classLevel,
+                  subjects: userSubjects,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-slate-700 text-xs font-bold shadow-sm transition-colors"
+              title="Download branded Date Sheet PNG"
+            >
+              <Download className="w-3.5 h-3.5 text-blue-600" />
+              <span className="hidden sm:inline">Date Sheet PNG</span>
+            </button>
+
+            {/* M | W | D Segmented Control */}
+            <div className="inline-flex rounded-xl bg-stone-200/70 p-1 border border-stone-200">
             {(['M', 'W', 'D'] as const).map((mode) => {
               const active = viewType === mode;
               return (
@@ -139,6 +159,7 @@ export default function CalendarView({
                 </button>
               );
             })}
+            </div>
           </div>
         </div>
 
