@@ -1,0 +1,17 @@
+{
+  "name": "Mission 100% Percentage",
+  "short_name": "Mission 100%",
+  "description": "Class 12 CBSE Board Chemistry — All 10 Chapters, Weightage Priority List, and Offline Exam Planner.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B2B17",
+  "theme_color": "#0B2B17",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
